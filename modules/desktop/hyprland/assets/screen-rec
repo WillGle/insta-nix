@@ -172,7 +172,12 @@ start_recording() {
   file="$OUT_DIR/screenrec-$(date +%Y%m%d-%H%M%S).mp4"
 
   local args=(-c h264_vaapi -d /dev/dri/renderD128 -f "$file")
-  [ -n "$geometry" ] && args+=(-g "$geometry")
+  if [ -n "$geometry" ]; then
+    # A selected region can have odd pixel dimensions after output scaling.
+    # The VAAPI H.264 encoder deadlocks when width and height are both
+    # non-multiples of 16, so align width and keep the height even.
+    args+=(-g "$geometry" -F 'scale_vaapi=w=16*ceil(iw/16):h=-2:format=nv12')
+  fi
 
   local device
   device="$(audio_device)"
