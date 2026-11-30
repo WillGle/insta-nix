@@ -13,7 +13,6 @@ input type:touchpad {
 
 include "@touchpadStateConf@"
 exec "@touchpad@" --reset
-exec sh -c 'command -v xrdb >/dev/null 2>&1 && xrdb -merge ~/.Xresources'
 
 for_window [app_id="^\\.?blueman-.*$"] floating enable
 for_window [class="^\\.?blueman-.*$"] floating enable
