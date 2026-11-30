@@ -341,7 +341,7 @@ let
   ];
   staticEnvText = lib.concatMapStrings (line: "${line}\n") (
     [
-      (staticEnvLine "THEME_GENERATOR_VERSION" "v10")
+      (staticEnvLine "THEME_GENERATOR_VERSION" "v11")
       (staticEnvLine "THEME_RUNTIME_ENABLE" (if theme.runtime.enable then "1" else "0"))
       (staticEnvLine "THEME_TEMPLATE_DIR" themeTemplatesDir)
       (staticEnvLine "THEME_GENERATED_DIR" themeGeneratedDir)
