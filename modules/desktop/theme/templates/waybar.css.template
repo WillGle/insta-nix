@@ -117,7 +117,8 @@ menuitem,
   color: @signal-muted;
 }
 
-#workspaces button.active {
+#workspaces button.active,
+#workspaces button.focused {
   color: @accent;
   background: alpha(@text, 0.05);
   border-bottom: 2px solid @accent;

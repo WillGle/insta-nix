@@ -29,6 +29,16 @@
       "*": [1, 2, 3, 4, 5]
     }
   },
+  "sway/workspaces": {
+    "format": "{name}",
+    "persistent-workspaces": {
+      "1": [],
+      "2": [],
+      "3": [],
+      "4": [],
+      "5": []
+    }
+  },
   "clock#calendar": {
     "format": " {:%a %d %b}",
     "interval": 60,

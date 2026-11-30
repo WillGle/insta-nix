@@ -17,6 +17,18 @@ let
   inherit (scripts) mkScript scriptFile;
 
   networkLib = ../lib/network.sh;
+  configDir = "${config.xdg.configHome}/waybar";
+  reloadWaybar = ''
+    if ${pkgs.systemd}/bin/systemctl --user is-active --quiet waybar.service; then
+      ${pkgs.systemd}/bin/systemctl --user reload waybar.service
+    fi
+  '';
+  startWaybar = pkgs.writeShellScript "start-waybar" ''
+    if [ "''${XDG_CURRENT_DESKTOP:-}" = sway ]; then
+      exec ${config.programs.waybar.package}/bin/waybar -c "${configDir}/config.sway.jsonc"
+    fi
+    exec ${config.programs.waybar.package}/bin/waybar
+  '';
 in
 
 {
@@ -25,23 +37,24 @@ in
     systemd.enable = true;
   };
 
-  wayland.systemd.target = "hyprland-session.target";
+  wayland.systemd.target = "graphical-session.target";
 
-  # Home Manager owns the Hyprland-session unit, overriding the package fallback.
-  # Theme values come from the desktop module.
   systemd.user.services.waybar = {
-    Unit.PartOf = lib.mkForce [ "hyprland-session.target" ];
-    Install.WantedBy = lib.mkForce [ "hyprland-session.target" ];
+    Unit.PartOf = lib.mkForce [ "graphical-session.target" ];
+    Install.WantedBy = lib.mkForce [ "graphical-session.target" ];
+    Service.ExecStart = lib.mkForce (toString startWaybar);
   };
 
   xdg.configFile = {
     "waybar/config.jsonc" = {
       source = ./assets/config.jsonc;
-      onChange = ''
-        if ${pkgs.systemd}/bin/systemctl --user is-active --quiet waybar.service; then
-          ${pkgs.systemd}/bin/systemctl --user reload waybar.service
-        fi
-      '';
+      onChange = reloadWaybar;
+    };
+    "waybar/config.sway.jsonc" = {
+      text = builtins.replaceStrings [ ''"hyprland/workspaces",'' ] [ ''"sway/workspaces",'' ] (
+        builtins.readFile ./assets/config.jsonc
+      );
+      onChange = reloadWaybar;
     };
     "waybar/style.css".text = ''
       @import url("file://${themeGeneratedDir}/waybar.css");
