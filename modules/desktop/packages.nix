@@ -20,6 +20,8 @@
     })
     rofi-power-menu
     slurp
+    swaybg
+    swaylock
     udiskie
     # Reuse the existing ffmpeg for recording without a privileged KMS helper.
     wf-recorder

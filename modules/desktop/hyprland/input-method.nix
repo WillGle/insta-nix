@@ -6,8 +6,8 @@
   systemd.user.services.fcitx5 = {
     Unit = {
       Description = "Fcitx 5 input method daemon";
-      After = [ "hyprland-session.target" ];
-      PartOf = [ "hyprland-session.target" ];
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
     };
     Service = {
       ExecStart = "${osConfig.i18n.inputMethod.package}/bin/fcitx5 -r";
@@ -15,6 +15,6 @@
       Restart = "always";
       RestartSec = "2s";
     };
-    Install.WantedBy = [ "hyprland-session.target" ];
+    Install.WantedBy = [ "graphical-session.target" ];
   };
 }

@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+choose_index() {
+  rofi -dmenu -i -no-custom -format i -p "$1" -config ~/.config/rofi/config.rasi \
+    -theme-str 'window { width: 480px; }' \
+    -theme-str 'listview { columns: 1; lines: 8; }' \
+    -theme-str 'element { children: [ element-text ]; }'
+}
+
+outputs=$(swaymsg -r -t get_outputs)
+rows=$(jq -r '.[] | "\(.name) (\(.rect.width)x\(.rect.height)) [\(if .active then "Active" else "Disabled" end)]"' <<< "$outputs")
+index=$(choose_index "Select Monitor:" <<< "$rows") || exit 0
+[[ "$index" =~ ^[0-9]+$ ]] || exit 1
+output=$(jq -ec --argjson index "$index" '.[$index]' <<< "$outputs")
+name=$(jq -r '.name' <<< "$output")
+
+apply_output() {
+  if ! swaymsg -r -- output "$name" "$@" | jq -e 'all(.[]; .success)' >/dev/null; then
+    notify-send -u critical "Monitor Setup" "Failed to configure $name"
+    return 1
+  fi
+  notify-send "Monitor Setup" "Applied: $name"
+}
+
+actions=$'Extend - Right\nExtend - Left\nExtend - Up\nExtend - Down\nDisable\nStandalone (0,0)'
+action=$(choose_index "Action for $name:" <<< "$actions") || exit 0
+if [ "$action" = 4 ]; then
+  if jq -e --arg name "$name" 'all(.[]; .name == $name or (.active | not))' <<< "$outputs" >/dev/null; then
+    notify-send -u critical "Monitor Setup" "Keep at least one output enabled"
+    exit 1
+  fi
+  apply_output disable
+  exit
+fi
+[[ "$action" =~ ^[01235]$ ]] || exit 1
+
+modes=$(jq -r '.modes[]? | "\(.width)x\(.height)@\(.refresh / 1000)Hz"' <<< "$output")
+if [ -z "$modes" ]; then
+  notify-send -u critical "Monitor Setup" "No modes available for $name"
+  exit 1
+fi
+mode_index=$(choose_index "Select Mode for $name:" <<< "$modes") || exit 0
+[[ "$mode_index" =~ ^[0-9]+$ ]] || exit 1
+mapfile -t mode_rows <<< "$modes"
+mode=${mode_rows[$mode_index]:-}
+[ -n "$mode" ] || exit 1
+scale=$(jq -r 'if .name == "eDP-1" then 1.5 elif .scale > 0 then .scale else 1 end' <<< "$output")
+width=${mode%%x*}
+height=${mode#*x}
+height=${height%%@*}
+case $(jq -r '.transform' <<< "$output") in
+  90|270|flipped-90|flipped-270) rotated_width=$height; height=$width; width=$rotated_width ;;
+esac
+read -r x y < <(jq -r --arg name "$name" --argjson action "$action" \
+  --argjson width "$width" --argjson height "$height" --argjson scale "$scale" '
+  [.[] | select(.active and .name != $name) | .rect] as $others
+  | if ($others | length) == 0 or $action == 5 then [0, 0]
+    elif $action == 0 then [($others | map(.x + .width) | max), ($others | map(.y) | min)]
+    elif $action == 1 then [(($others | map(.x) | min) - ($width / $scale | floor)), ($others | map(.y) | min)]
+    elif $action == 2 then [($others | map(.x) | min), (($others | map(.y) | min) - ($height / $scale | floor))]
+    else [($others | map(.x) | min), ($others | map(.y + .height) | max)] end
+  | @tsv
+' <<< "$outputs")
+apply_output enable mode "$mode" scale "$scale" pos "$x" "$y"

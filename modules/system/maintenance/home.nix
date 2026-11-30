@@ -39,11 +39,9 @@ in
         run rm -f -- \
           "${config.xdg.configHome}/wofi/config-app.ini.backup" \
           "${config.xdg.configHome}/wofi/config-clip.ini.backup" \
-          "${config.xdg.configHome}/wofi/style.css.backup" \
-          "${config.xdg.configHome}/sway/config"
+          "${config.xdg.configHome}/wofi/style.css.backup"
         run rmdir --ignore-fail-on-non-empty \
-          "${config.xdg.configHome}/wofi" \
-          "${config.xdg.configHome}/sway" 2>/dev/null || true
+          "${config.xdg.configHome}/wofi" 2>/dev/null || true
         run mkdir -p "$(dirname "$obsolete_marker")"
         run touch "$obsolete_marker"
       fi

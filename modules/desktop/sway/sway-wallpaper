@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
+pointer="$state_dir/wallpaper.path"
+fallback="@fallback@"
+wallpaper=""
+
+if [[ -s "$pointer" ]]; then
+    IFS= read -r wallpaper < "$pointer" || true
+fi
+if [[ -z "$wallpaper" || ! -r "$wallpaper" ]]; then
+    wallpaper="$fallback"
+fi
+
+if [[ -n "$wallpaper" && -r "$wallpaper" ]]; then
+    exec "@swaybg@" -i "$wallpaper" -m fill
+fi
+exec "@swaybg@" -c "#000000"

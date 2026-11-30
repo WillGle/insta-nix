@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Configure monitors with Rofi and Hyprland.
+# Configure monitors with Rofi for the current compositor.
 
 export PATH="$PATH:/run/current-system/sw/bin"
+
+if [ "${XDG_CURRENT_DESKTOP:-}" = sway ]; then
+  exec "@swayMonitorSetup@"
+fi
 
 choose_row() {
   local prompt="$1"

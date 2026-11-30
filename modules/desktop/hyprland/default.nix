@@ -42,6 +42,16 @@ in
     file = {
       ".local/bin/monitor-setup" = scriptFile (mkScript {
         name = "monitor-setup";
+        vars = {
+          swayMonitorSetup = lib.getExe (mkScript {
+            name = "sway-monitor-setup";
+            dir = ../sway;
+            runtimeInputs = [
+              pkgs.sway
+              pkgs.jq
+            ];
+          });
+        };
         runtimeInputs = with pkgs; [
           gnugrep
           hyprland

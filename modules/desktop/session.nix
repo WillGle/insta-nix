@@ -13,8 +13,8 @@ in
     wallpaper-portal = lib.mkIf osConfig.theme.runtime.enable {
       Unit = {
         Description = "Apply GTK Wallpaper portal selections through Matugen";
-        After = [ "hyprland-session.target" ];
-        PartOf = [ "hyprland-session.target" ];
+        After = [ "graphical-session.target" ];
+        PartOf = [ "graphical-session.target" ];
         ConditionPathExists = "${config.xdg.configHome}/background";
       };
       Service = {
@@ -42,8 +42,8 @@ in
     polkit-agent = {
       Unit = {
         Description = "Polkit Authentication Agent";
-        After = [ "hyprland-session.target" ];
-        PartOf = [ "hyprland-session.target" ];
+        After = [ "graphical-session.target" ];
+        PartOf = [ "graphical-session.target" ];
         StartLimitBurst = 3;
         StartLimitIntervalSec = "30s";
       };
@@ -54,7 +54,7 @@ in
         RestartPreventExitStatus = [ "SIGABRT" ];
       };
       Install = {
-        WantedBy = [ "hyprland-session.target" ];
+        WantedBy = [ "graphical-session.target" ];
       };
     };
 
@@ -75,57 +75,57 @@ in
     dunst = {
       Unit = {
         Description = "Dunst notification daemon";
-        After = [ "hyprland-session.target" ];
-        PartOf = [ "hyprland-session.target" ];
+        After = [ "graphical-session.target" ];
+        PartOf = [ "graphical-session.target" ];
       };
       Service = {
         ExecStart = "${pkgs.dunst}/bin/dunst";
         Restart = "on-failure";
         RestartSec = "2s";
       };
-      Install.WantedBy = [ "hyprland-session.target" ];
+      Install.WantedBy = [ "graphical-session.target" ];
     };
 
     udiskie = {
       Unit = {
         Description = "Udiskie removable-device tray";
-        After = [ "hyprland-session.target" ];
-        PartOf = [ "hyprland-session.target" ];
+        After = [ "graphical-session.target" ];
+        PartOf = [ "graphical-session.target" ];
       };
       Service = {
         ExecStart = "${pkgs.udiskie}/bin/udiskie --tray";
         Restart = "on-failure";
         RestartSec = "2s";
       };
-      Install.WantedBy = [ "hyprland-session.target" ];
+      Install.WantedBy = [ "graphical-session.target" ];
     };
 
     blueman-applet = {
       Unit = {
         Description = "Blueman Bluetooth applet";
-        After = [ "hyprland-session.target" ];
-        PartOf = [ "hyprland-session.target" ];
+        After = [ "graphical-session.target" ];
+        PartOf = [ "graphical-session.target" ];
       };
       Service = {
         ExecStart = "${pkgs.blueman}/bin/blueman-applet";
         Restart = "on-failure";
         RestartSec = "2s";
       };
-      Install.WantedBy = [ "hyprland-session.target" ];
+      Install.WantedBy = [ "graphical-session.target" ];
     };
 
     cliphist = {
       Unit = {
         Description = "Wayland clipboard history watcher";
-        After = [ "hyprland-session.target" ];
-        PartOf = [ "hyprland-session.target" ];
+        After = [ "graphical-session.target" ];
+        PartOf = [ "graphical-session.target" ];
       };
       Service = {
         ExecStart = "${pkgs.wl-clipboard}/bin/wl-paste --watch ${pkgs.cliphist}/bin/cliphist store -max-items 100";
         Restart = "on-failure";
         RestartSec = "2s";
       };
-      Install.WantedBy = [ "hyprland-session.target" ];
+      Install.WantedBy = [ "graphical-session.target" ];
     };
   };
 
@@ -133,13 +133,13 @@ in
   systemd.user.paths.wallpaper-portal = lib.mkIf osConfig.theme.runtime.enable {
     Unit = {
       Description = "Watch GTK Wallpaper portal image changes";
-      After = [ "hyprland-session.target" ];
-      PartOf = [ "hyprland-session.target" ];
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
     };
     Path = {
       PathChanged = "${config.xdg.configHome}/background";
       Unit = "wallpaper-portal.service";
     };
-    Install.WantedBy = [ "hyprland-session.target" ];
+    Install.WantedBy = [ "graphical-session.target" ];
   };
 }

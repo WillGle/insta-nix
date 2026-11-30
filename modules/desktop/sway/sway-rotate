@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "usage: sway-rotate [--all] [--set 0|1|2|3]" >&2
+  exit 2
+}
+
+all=false
+transform=
+while (( $# )); do
+  case "$1" in
+    --all) all=true; shift ;;
+    --set)
+      case "${2:-}" in
+        0) transform=normal ;;
+        1) transform=90 ;;
+        2) transform=180 ;;
+        3) transform=270 ;;
+        *) usage ;;
+      esac
+      shift 2
+      ;;
+    *) usage ;;
+  esac
+done
+
+outputs=$(swaymsg --raw -t get_outputs | jq -er --argjson all "$all" '
+  .[] | select(.active and ($all or .focused)) | [.name, .transform] | @tsv
+') || { notify-send "Rotate" "No active output found"; exit 1; }
+
+status=0
+while IFS=$'\t' read -r output current; do
+  next=$transform
+  if [[ -z "$next" ]]; then
+    case "$current" in
+      normal) next=90 ;;
+      90) next=270 ;;
+      *) next=normal ;;
+    esac
+  fi
+  if swaymsg --raw -- "output \"$output\" transform $next" |
+    jq -e 'length > 0 and all(.[]; .success == true)' >/dev/null; then
+    notify-send "Rotate" "$output → $next"
+  else
+    notify-send "Rotate" "Failed to rotate $output"
+    status=1
+  fi
+done <<< "$outputs"
+exit "$status"

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if (( $# > 1 )) || [[ "${1:-}" != "" && "$1" != --reset ]]; then
+  echo "usage: sway-touchpad [--reset]" >&2
+  exit 2
+fi
+
+state_file="@touchpadStateConf@"
+mkdir -p -- "$(dirname -- "$state_file")"
+exec 9>"$state_file.lock"
+flock 9
+
+events=disabled
+if [[ "${1:-}" == --reset || -s "$state_file" ]]; then
+  events=enabled
+fi
+
+devices=$(swaymsg --raw -t get_inputs | jq -r '
+  .[] | select(.type == "touchpad") | .identifier | @json
+')
+if [[ -z "$devices" && ! -s "$state_file" ]]; then
+  if [[ "${1:-}" == --reset ]]; then
+    exit 0
+  fi
+  notify-send "Touchpad" "No touchpad device found"
+  exit 1
+fi
+
+# Stage the fragment before changing IPC state; reloads see a complete file.
+tmp=$(mktemp "$state_file.XXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+commands=()
+while IFS= read -r device; do
+  [[ -n "$device" ]] || continue
+  commands+=("input $device events $events")
+  if [[ "$events" == disabled ]]; then
+    printf 'input %s events disabled\n' "$device" >> "$tmp"
+  fi
+done <<< "$devices"
+if [[ "$events" == enabled && -s "$state_file" ]]; then
+  # The previous config can still match a touchpad that is unplugged at login.
+  while IFS= read -r line; do
+    commands+=("${line% disabled} enabled")
+  done < "$state_file"
+fi
+
+if ! (IFS=';'; swaymsg --raw -- "${commands[*]}") |
+  jq -e 'length > 0 and all(.[]; .success == true)' >/dev/null; then
+  notify-send "Touchpad" "Failed to change touchpad events"
+  exit 1
+fi
+
+mv -f -- "$tmp" "$state_file"
+if [[ "${1:-}" != --reset ]]; then
+  notify-send "Touchpad" "${events^}"
+fi

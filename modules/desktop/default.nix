@@ -131,7 +131,7 @@ in
 
   xdg.portal = {
     enable = true;
-    wlr.enable = false;
+    wlr.enable = config.programs.sway.enable;
     extraPortals = with pkgs; [
       xdg-desktop-portal-hyprland
       xdg-desktop-portal-gtk
@@ -156,6 +156,18 @@ in
   };
   programs = {
     hyprland.enable = true;
+    sway = {
+      enable = true;
+      # The Home Manager config starts the session target.
+      extraPackages = [ ];
+      extraSessionCommands = ''
+        export XDG_CURRENT_DESKTOP=sway
+        export XDG_SESSION_DESKTOP=sway
+        export XDG_SESSION_TYPE=wayland
+        export NIXOS_OZONE_WL=1
+        export QT_IM_MODULE=fcitx
+      '';
+    };
     nix-ld.enable = true;
     nix-ld.libraries = with pkgs; [
       stdenv.cc.cc

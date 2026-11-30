@@ -1,0 +1,89 @@
+set $mod Mod4
+
+output eDP-1 mode 3072x1920@60Hz scale 1.5
+input type:touchpad {
+    tap enabled
+    natural_scroll disabled
+    dwt disabled
+}
+
+include "@touchpadStateConf@"
+exec "@touchpad@" --reset
+exec sh -c 'command -v xrdb >/dev/null 2>&1 && xrdb -merge ~/.Xresources'
+
+for_window [app_id="^\\.?blueman-.*$"] floating enable
+for_window [class="^\\.?blueman-.*$"] floating enable
+for_window [app_id="^\\.?blueman-.*$"] move position center
+for_window [class="^\\.?blueman-.*$"] move position center
+for_window [app_id="^lxqt-policykit-agent$"] floating enable
+for_window [class="^lxqt-policykit-agent$"] floating enable
+for_window [app_id="^lxqt-policykit-agent$"] move position center
+for_window [class="^lxqt-policykit-agent$"] move position center
+floating_modifier $mod normal
+
+# --- Apps ---
+bindsym $mod+Return exec foot
+bindsym $mod+e exec foot yazi
+bindsym $mod+d exec rofi-hub-menu launcher
+bindsym $mod+equal exec rofi-hub-menu calc
+bindsym $mod+period exec rofi-hub-menu emoji
+bindsym $mod+v exec rofi-clipboard
+bindsym $mod+n exec rofi-network
+bindsym $mod+i exec rofi-screen-time
+bindsym Alt+Tab exec rofi-hub-menu window
+bindsym $mod+Escape exec rofi-hub-menu power
+
+# --- Desktop ---
+# Toggle Waybar
+bindsym $mod+w exec ~/.config/hypr/toggle_waybar.sh
+bindsym $mod+p exec ~/.local/bin/monitor-setup
+# Lock Screen
+bindsym $mod+l exec ~/.local/bin/theme-lock
+bindsym $mod+q kill
+bindsym $mod+f floating toggle
+bindsym $mod+Shift+e exit
+
+# --- Screen rotation ---
+bindsym $mod+Alt+r exec "@rotate@"
+bindsym $mod+Alt+x exec "@rotate@" --set 0
+bindsym $mod+Alt+Shift+r exec "@rotate@" --all
+bindsym $mod+Alt+Control+r exec "@rotate@" --all --set 1
+
+# --- Focus ---
+bindsym $mod+h focus left
+bindsym $mod+Right focus right
+bindsym $mod+k focus up
+bindsym $mod+j focus down
+
+# --- Workspaces ---
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+5 workspace number 5
+bindsym $mod+Shift+1 move container to workspace number 1; workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2; workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3; workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4; workspace number 4
+bindsym $mod+Shift+5 move container to workspace number 5; workspace number 5
+bindgesture swipe:3:left workspace next_on_output
+bindgesture swipe:3:right workspace prev_on_output
+
+# --- Touchpad ---
+bindsym XF86TouchpadToggle exec "@touchpad@"
+bindsym $mod+F8 exec "@touchpad@"
+
+# --- Audio and brightness ---
+bindsym --locked XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+bindsym --locked XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+bindsym --locked XF86AudioRaiseVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+
+bindsym --locked XF86AudioMicMute exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+bindsym --locked XF86MonBrightnessDown exec brightnessctl set 5%-
+bindsym --locked XF86MonBrightnessUp exec brightnessctl set 5%+
+
+# --- Capture ---
+bindsym $mod+s exec ~/.local/bin/screenshot full
+bindsym $mod+Shift+s exec ~/.local/bin/screenshot region
+bindsym $mod+c exec ~/.local/bin/screenshot clip
+bindsym $mod+r exec ~/.local/bin/screen-rec toggle
+bindsym $mod+Shift+r exec ~/.local/bin/screen-rec region
