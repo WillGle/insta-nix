@@ -150,10 +150,16 @@ stop_recording() {
   rm -f "$REC_PID" "$OUT_FILE"
   refresh_bar
 
-  if [ -n "$file" ] && [ -s "$file" ]; then
-    notify-send "Screen recording" "$(basename "$file") → ~/Videos"
+  if [ -n "$file" ] && [ -s "$file" ] && \
+     ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$file" 2>/dev/null | grep -q .; then
+    # A file can exist while the moov atom is missing; verify it is playable.
+    if ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$file" 2>/dev/null | grep -qE '^[0-9]'; then
+      notify-send "Screen recording" "$(basename "$file") → ~/Videos"
+    else
+      notify_error "Recording may be incomplete (missing moov atom): $(basename "$file")"
+    fi
   else
-    notify_error "Recording produced no file"
+    notify_error "Recording produced no playable file"
   fi
 }
 
@@ -185,10 +191,23 @@ start_recording() {
   # the default microphone instead.
   [ -n "$device" ] && args+=("--audio=$device")
 
-  wf-recorder "${args[@]}" >/dev/null 2>&1 &
-  printf '%s\n' "$!" > "$REC_PID"
+  local err_log="$STATE_DIR/recorder.log"
+  rm -f "$err_log"
+  wf-recorder "${args[@]}" >"$STATE_DIR/recorder.out" 2>"$err_log" &
+  local rec_pid=$!
+  printf '%s\n' "$rec_pid" > "$REC_PID"
   printf '%s\n' "$file" > "$OUT_FILE"
   refresh_bar
+
+  # Fail fast if the encoder exits immediately instead of reporting success.
+  sleep 0.5
+  if ! kill -0 "$rec_pid" 2>/dev/null; then
+    rm -f "$REC_PID" "$OUT_FILE"
+    refresh_bar
+    notify_error "Recording failed to start: $(tail -n 5 "$err_log" 2>/dev/null | tr '\n' ' ')"
+    return 1
+  fi
+
   notify-send "Screen recording" "Started${geometry:+ (region)} · $(audio_label)"
 }
 
