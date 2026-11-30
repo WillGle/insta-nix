@@ -19,7 +19,7 @@
     rofi-power-menu
     slurp
     swaybg
-    swaylock
+    swaylock-effects
     udiskie
     # Reuse the existing ffmpeg for recording without a privileged KMS helper.
     wf-recorder
@@ -44,6 +44,7 @@
       noto-fonts-cjk-sans
       noto-fonts-color-emoji
 
+      inter
       roboto
       unifont
       freefont_ttf

@@ -122,7 +122,7 @@ lib.mkIf osConfig.programs.sway.enable {
       PartOf = [ "sway-session.target" ];
     };
     Service.ExecStart = ''
-      ${pkgs.swayidle}/bin/swayidle -w idlehint 300 lock "${pkgs.swaylock}/bin/swaylock -f" before-sleep "${pkgs.swaylock}/bin/swaylock -f"
+      ${pkgs.swayidle}/bin/swayidle -w idlehint 300 lock "${config.home.homeDirectory}/.local/bin/theme-lock" before-sleep "${config.home.homeDirectory}/.local/bin/theme-lock"
     '';
     Install.WantedBy = [ "sway-session.target" ];
   };

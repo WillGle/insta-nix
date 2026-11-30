@@ -76,9 +76,14 @@ let
     LOCK_FONT_BOLD = theme.fonts.lock.boldFamily;
     LOCK_CLOCK_SIZE = toString theme.fonts.lock.clockSize;
     LOCK_TEXT_SIZE = toString theme.fonts.lock.textSize;
+    # swaylock-effects renders the date at radius/6; this keeps the greeting
+    # at the configured lock text size.
+    LOCK_INDICATOR_RADIUS = toString (theme.fonts.lock.textSize * 6);
+    LOCK_GREETING = "Hi there, ${config.home.username}";
     CURSOR_NAME = theme.cursor.name;
     CURSOR_SIZE = toString theme.cursor.size;
-    WALLPAPER_PATH = themeWallpaperPath;
+    # An empty `image=` line crashes swaylock-effects; omit the option instead.
+    WALLPAPER_IMAGE = lib.optionalString (themeWallpaperPath != "") "image=${themeWallpaperPath}";
     THEME_GENERATED_DIR = themeGeneratedDir;
   };
 
@@ -107,7 +112,10 @@ let
     FLOCK_BIN = "${pkgs.util-linux}/bin/flock";
     SYSTEMCTL_BIN = "${pkgs.systemd}/bin/systemctl";
     HEAD_BIN = "${pkgs.coreutils}/bin/head";
-    SWAYLOCK_BIN = "${pkgs.swaylock}/bin/swaylock";
+    SWAYLOCK_BIN = "${pkgs.swaylock-effects}/bin/swaylock";
+    SWAYLOCK_CONFIG = "${themeGeneratedDir}/swaylock.conf";
+    SWAYLOCK_FALLBACK_CONFIG = "${swaylockSeed}";
+    SWAYLOCK_WALLPAPER_POINTER = themeWallpaperPointer;
     DUNSTCTL_BIN = "${pkgs.dunst}/bin/dunstctl";
     THEME_STATIC_ENV = themeStaticEnv;
     THEME_APPLY_BIN = themeApplyPath;
@@ -173,6 +181,9 @@ let
   );
   dunstSeed = pkgs.writeText "theme-dunstrc" (
     checkRendered "theme-dunstrc" [ ] (renderTheme ./templates/dunstrc.template)
+  );
+  swaylockSeed = pkgs.writeText "theme-swaylock.conf" (
+    checkRendered "theme-swaylock.conf" [ ] (renderTheme ./templates/swaylock.conf.template)
   );
   paletteSeed = pkgs.writeText "theme-palette.json" (
     builtins.toJSON {
@@ -256,6 +267,14 @@ let
       "LOCK_TEXT_SIZE"
     ]
     [
+      "THEME_LOCK_INDICATOR_RADIUS"
+      "LOCK_INDICATOR_RADIUS"
+    ]
+    [
+      "THEME_LOCK_GREETING"
+      "LOCK_GREETING"
+    ]
+    [
       "THEME_STATIC_BASE"
       "BASE"
     ]
@@ -322,7 +341,7 @@ let
   ];
   staticEnvText = lib.concatMapStrings (line: "${line}\n") (
     [
-      (staticEnvLine "THEME_GENERATOR_VERSION" "v9")
+      (staticEnvLine "THEME_GENERATOR_VERSION" "v10")
       (staticEnvLine "THEME_RUNTIME_ENABLE" (if theme.runtime.enable then "1" else "0"))
       (staticEnvLine "THEME_TEMPLATE_DIR" themeTemplatesDir)
       (staticEnvLine "THEME_GENERATED_DIR" themeGeneratedDir)
@@ -331,10 +350,7 @@ let
       (staticEnvLine "THEME_WALLPAPER_POINTER" themeWallpaperPointer)
       (staticEnvLine "THEME_WALLPAPER_LOCK_FILE" "${themeStateDir}/wallpaper.lock")
       (staticEnvLine "THEME_LOCK_FILE" themeLockFile)
-      (staticEnvTokenLine [
-        "THEME_WALLPAPER"
-        "WALLPAPER_PATH"
-      ])
+      (staticEnvLine "THEME_WALLPAPER" themeWallpaperPath)
       (staticEnvLine "THEME_WALLPAPER_DROP_DIR" wallpaperDropDir)
     ]
     ++ map staticEnvTokenLine staticEnvTokenLines
@@ -412,6 +428,9 @@ in
         fi
         if [ ! -e "${themeGeneratedDir}/palette.json" ]; then
           ${pkgs.coreutils}/bin/cp "${paletteSeed}" "${themeGeneratedDir}/palette.json"
+        fi
+        if [ ! -e "${themeGeneratedDir}/swaylock.conf" ]; then
+          ${pkgs.coreutils}/bin/cp "${swaylockSeed}" "${themeGeneratedDir}/swaylock.conf"
         fi
       '';
 

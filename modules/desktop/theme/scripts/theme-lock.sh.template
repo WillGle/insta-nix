@@ -3,5 +3,28 @@
 set -euo pipefail
 
 SWAYLOCK_BIN="__SWAYLOCK_BIN__"
+SWAYLOCK_CONFIG="__SWAYLOCK_CONFIG__"
+SWAYLOCK_FALLBACK_CONFIG="__SWAYLOCK_FALLBACK_CONFIG__"
+SWAYLOCK_WALLPAPER_POINTER="__SWAYLOCK_WALLPAPER_POINTER__"
 
-exec "$SWAYLOCK_BIN" -f -c "__BASE__" "$@"
+args=(-f)
+
+if [ -r "$SWAYLOCK_CONFIG" ]; then
+  args+=(--config "$SWAYLOCK_CONFIG")
+elif [ -r "$SWAYLOCK_FALLBACK_CONFIG" ]; then
+  # First login before theme-apply has run: keep the clock and blur.
+  args+=(--config "$SWAYLOCK_FALLBACK_CONFIG")
+else
+  args+=(-c "__BASE__")
+fi
+
+# theme-apply may not have rerun since the wallpaper changed. Point the lock at
+# the live selection so the background always matches the current desktop.
+if [ -r "$SWAYLOCK_WALLPAPER_POINTER" ]; then
+  wallpaper="$("__HEAD_BIN__" -n1 "$SWAYLOCK_WALLPAPER_POINTER")"
+  if [ -n "$wallpaper" ] && [ -r "$wallpaper" ]; then
+    args+=(--image "$wallpaper" --scaling fill)
+  fi
+fi
+
+exec "$SWAYLOCK_BIN" "${args[@]}" "$@"

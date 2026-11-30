@@ -111,7 +111,7 @@ fi
 STAGE_DIR="$("$MKTEMP_BIN" -d "$THEME_GENERATED_DIR/.stage.XXXXXX")"
 trap '"$RM_BIN" -rf "$STAGE_DIR"' EXIT INT TERM
 
-GENERATED_OUTPUTS="waybar.css rofi.rasi nvim-matugen.lua dunstrc palette.json"
+GENERATED_OUTPUTS="waybar.css rofi.rasi nvim-matugen.lua dunstrc palette.json swaylock.conf"
 
 escape_sed() {
   printf '%s' "$1" | "$SED_BIN" 's/[\/&]/\\&/g'
@@ -287,7 +287,9 @@ render_template() {
     -e "s/__LOCK_FONT_BOLD__/$(escape_sed "$THEME_LOCK_FONT_BOLD")/g" \
     -e "s/__LOCK_CLOCK_SIZE__/$(escape_sed "$THEME_LOCK_CLOCK_SIZE")/g" \
     -e "s/__LOCK_TEXT_SIZE__/$(escape_sed "$THEME_LOCK_TEXT_SIZE")/g" \
-    -e "s/__WALLPAPER_PATH__/$(escape_sed "$WALLPAPER")/g" \
+    -e "s/__LOCK_INDICATOR_RADIUS__/$(escape_sed "$THEME_LOCK_INDICATOR_RADIUS")/g" \
+    -e "s/__LOCK_GREETING__/$(escape_sed "$THEME_LOCK_GREETING")/g" \
+    -e "s/__WALLPAPER_IMAGE__/$(escape_sed "${WALLPAPER:+image=$WALLPAPER}")/g" \
     "$input" > "$output"
 }
 
@@ -413,9 +415,11 @@ render_template "$THEME_TEMPLATE_DIR/waybar.css.template" "$STAGE_DIR/waybar.css
 render_template "$THEME_TEMPLATE_DIR/rofi.rasi.template" "$STAGE_DIR/rofi.rasi"
 render_template "$THEME_TEMPLATE_DIR/nvim-colors.lua.template" "$STAGE_DIR/nvim-matugen.lua"
 render_template "$THEME_TEMPLATE_DIR/dunstrc.template" "$STAGE_DIR/dunstrc"
+render_template "$THEME_TEMPLATE_DIR/swaylock.conf.template" "$STAGE_DIR/swaylock.conf"
 
 verify_signal_palette "$STAGE_DIR/waybar.css"
 verify_no_placeholder "$STAGE_DIR/dunstrc"
+verify_no_placeholder "$STAGE_DIR/swaylock.conf"
 
 # Commit the generation.
 
@@ -427,6 +431,7 @@ apply_if_changed "$STAGE_DIR/waybar.css" "$THEME_GENERATED_DIR/waybar.css" wayba
 apply_if_changed "$STAGE_DIR/rofi.rasi" "$THEME_GENERATED_DIR/rofi.rasi" -
 apply_if_changed "$STAGE_DIR/nvim-matugen.lua" "$THEME_GENERATED_DIR/nvim-matugen.lua" -
 apply_if_changed "$STAGE_DIR/dunstrc" "$THEME_GENERATED_DIR/dunstrc" dunst_changed
+apply_if_changed "$STAGE_DIR/swaylock.conf" "$THEME_GENERATED_DIR/swaylock.conf" -
 apply_if_changed "$PALETTE_TMP" "$THEME_GENERATED_DIR/palette.json" -
 
 store_selection
