@@ -20,9 +20,6 @@ protected_caches=(
   google-chrome
   fontconfig
   mesa_shader_cache
-  obs-studio
-  darktable
-  rawtherapee
   tauon
   mpv
 )

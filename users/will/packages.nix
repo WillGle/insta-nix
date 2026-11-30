@@ -20,7 +20,6 @@
 
     # Office & productivity
     gsimplecal
-    pkgsUnstable.libreoffice-stable
     wpsoffice
     pkgsUnstable.xournalpp
     zotero
@@ -29,15 +28,11 @@
     misterdownloadmanager
 
     # Media apps
-    pkgsUnstable.darktable
     evince
-    gthumb
     guvcview
     imv
     lightworks-with-desktop
     loupe
-    pkgsUnstable.obs-studio
-    rawtherapee
     vlc
     tauon
     wavpack
