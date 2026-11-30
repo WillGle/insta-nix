@@ -377,6 +377,12 @@ sync_hyprpaper() {
   fi
 }
 
+# The Sway service reads the pointer on start; restart it after a change.
+sync_swaybg() {
+  [ -n "${SWAYSOCK:-}" ] || [ "${XDG_CURRENT_DESKTOP:-}" = "sway" ] || return 0
+  "$SYSTEMCTL_BIN" --user try-restart swaybg.service >/dev/null 2>&1 || true
+}
+
 # Resolve wallpaper.
 
 PALETTE_SOURCE="dynamic"
@@ -491,6 +497,7 @@ fi
 
 # Always refresh after a stamp change: the same path may contain new image bytes.
 sync_hyprpaper || true
+sync_swaybg || true
 
 if [ "$PALETTE_SOURCE" = "fallback" ]; then
   log "applied static fallback palette"

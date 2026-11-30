@@ -110,6 +110,7 @@ let
     HEAD_BIN = "${pkgs.coreutils}/bin/head";
     HYPRCTL_BIN = "${pkgs.hyprland}/bin/hyprctl";
     HYPRLOCK_BIN = "${pkgs.hyprlock}/bin/hyprlock";
+    SWAYLOCK_BIN = "${pkgs.swaylock}/bin/swaylock";
     DUNSTCTL_BIN = "${pkgs.dunst}/bin/dunstctl";
     THEME_STATIC_ENV = themeStaticEnv;
     THEME_APPLY_BIN = themeApplyPath;

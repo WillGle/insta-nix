@@ -2,6 +2,13 @@
 # shellcheck shell=bash
 set -euo pipefail
 
+SWAYLOCK_BIN="__SWAYLOCK_BIN__"
+
+# Sway uses swaylock and its PAM service; Hyprland keeps Hyprlock.
+if [ "${XDG_CURRENT_DESKTOP:-}" = "sway" ]; then
+  exec "$SWAYLOCK_BIN" -f -c "__BASE__" "$@"
+fi
+
 HYPRLOCK_BIN="__HYPRLOCK_BIN__"
 GENERATED_DIR="__THEME_GENERATED_DIR__"
 CONFIG="${GENERATED_DIR}/hyprlock.conf"
