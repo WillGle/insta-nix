@@ -202,9 +202,12 @@ start_recording() {
   # Fail fast if the encoder exits immediately instead of reporting success.
   sleep 0.5
   if ! kill -0 "$rec_pid" 2>/dev/null; then
-    rm -f "$REC_PID" "$OUT_FILE"
+    local failure
+    failure="$(tail -n 5 "$err_log" 2>/dev/null | tr '\n' ' ')"
+    rm -f "$REC_PID" "$OUT_FILE" "$file" \
+      "$STATE_DIR/recorder.out" "$STATE_DIR/recorder.log"
     refresh_bar
-    notify_error "Recording failed to start: $(tail -n 5 "$err_log" 2>/dev/null | tr '\n' ' ')"
+    notify_error "Recording failed to start: $failure"
     return 1
   fi
 

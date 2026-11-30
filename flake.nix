@@ -140,6 +140,7 @@
               done < <(
                 {
                   find ${./.}/modules -type f \( -path '*/assets/*' -o -path '*/lib/*' \) -print0
+                  find ${./.}/modules/desktop/sway -type f -print0
                   find ${./.}/scripts/bench -type f -name '*.sh' -print0
                 }
               )
@@ -164,6 +165,7 @@
               ];
               REPO_ROOT = "${./.}";
               HOME_CLEANUP_BIN = "${homeCleanupBin}";
+              ATOMIC_NOTE_BIN = "${inputs.rofi-hub.packages.${system}.atomic-note}/bin/atomic-note";
             }
             ''
               export HOME=$(mktemp -d)

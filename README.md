@@ -44,8 +44,8 @@ nix build --no-link --no-write-lock-file \
 ```
 
 `make` targets: `check`, `build`, `switch`, `diff`, `update`, `clean`.
-`scripts/validate.sh` runs `git diff --check` and `nix flake check`
-(formatting, statix, deadnix, shellcheck).
+`scripts/validate.sh` runs `git diff --check`, `git diff --cached --check`,
+and `nix flake check` (formatting, statix, deadnix, shellcheck).
 
 Enable the pre-commit hook:
 
@@ -74,7 +74,7 @@ prove the new generation is active.
 ├── hosts/                 # minimal, laptop
 ├── modules/
 │   ├── cli/               # Home Manager: shell, terminal, XDG
-│   ├── desktop/           # platform, theme, Hyprland, Waybar, Rofi
+│   ├── desktop/           # platform, theme, Sway, Waybar, Rofi
 │   └── system/            # hardware, development, SSH, power, LLM
 ├── users/will/            # account, Home Manager identity, packages
 ├── pkgs/                  # custom packages and patches
@@ -112,7 +112,7 @@ source.
 
 - **LLM** — `llmfit`, `llm-pull`, `llm-list`, `llm-fit`.
 - **Power** — `native-power-profile`, `toggle-battery-reserve`.
-- **Desktop** — `waybar-*`, Hyprland helper scripts.
+- **Desktop** — `waybar-*`, Sway helper scripts.
 - **Rofi apps** — `rofi-hub-menu`, `rofi-calendar`, `rofi-clipboard`,
   `rofi-keybinds`, `rofi-network`, `atomic-note` (Waybar task queue), and
   `rofi-screen-time` (`Super+I`); provided by the `rofi-apps` NixOS modules.
