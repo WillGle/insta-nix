@@ -65,7 +65,7 @@ in
           kdePackages.qt5compat
         ];
       };
-      defaultSession = "hyprland";
+      defaultSession = "sway";
     };
 
     pulseaudio.enable = false;
