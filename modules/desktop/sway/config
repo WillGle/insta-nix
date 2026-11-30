@@ -1,5 +1,9 @@
 set $mod Mod4
 
+# Keep a thin border for focus but remove window title bars.
+default_border pixel 2
+default_floating_border pixel 2
+
 output eDP-1 mode 3072x1920@60Hz scale 1.5
 input type:touchpad {
     tap enabled
