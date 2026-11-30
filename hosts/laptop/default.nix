@@ -25,16 +25,6 @@
 
   primaryUser.username = "will";
 
-  services.rofi-apps = {
-    atomic-note.enable = true;
-    calendar.enable = true;
-    clipboard.enable = true;
-    keybinds.enable = true;
-    network.enable = true;
-    screen-time.enable = true;
-    menu.enable = true;
-  };
-
   networking = {
     hostName = "laptop";
 
@@ -95,25 +85,36 @@
   environment.shellAliases.ll = lib.mkForce null;
 
   services = {
+    rofi-apps = {
+      atomic-note.enable = true;
+      calendar.enable = true;
+      clipboard.enable = true;
+      keybinds.enable = true;
+      network.enable = true;
+      screen-time.enable = true;
+      menu.enable = true;
+    };
+
     tailscale.enable = true;
     openlogi.enable = true;
 
-    udev.extraRules = ''
-      # FiiO DAC (JadeAudio JA11 / SNOWSKY Melody) for WebHID access
-      ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0126", MODE="0666", GROUP="users"
-    '';
-  };
-
-  # Tag devices before 73-seat-late.rules applies the active session's ACL.
-  services.udev.packages = [
-    (pkgs.writeTextFile {
-      name = "usb-hid-uaccess";
-      destination = "/etc/udev/rules.d/70-usb-hid-uaccess.rules";
-      text = ''
-        SUBSYSTEM=="hidraw", SUBSYSTEMS=="usb", TAG+="uaccess"
+    udev = {
+      extraRules = ''
+        # FiiO DAC (JadeAudio JA11 / SNOWSKY Melody) for WebHID access
+        ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0126", MODE="0666", GROUP="users"
       '';
-    })
-  ];
+
+      packages = [
+        (pkgs.writeTextFile {
+          name = "usb-hid-uaccess";
+          destination = "/etc/udev/rules.d/70-usb-hid-uaccess.rules";
+          text = ''
+            SUBSYSTEM=="hidraw", SUBSYSTEMS=="usb", TAG+="uaccess"
+          '';
+        })
+      ];
+    };
+  };
 
   # Limit parallel builds and tmpfs use to leave RAM for the APU and LLMs.
   nix.settings.max-jobs = lib.mkForce 1;

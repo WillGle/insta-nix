@@ -21,7 +21,6 @@
       nixpkgs,
       nixpkgs-unstable,
       home-manager,
-      rofi-hub,
       ...
     }@inputs:
     let
