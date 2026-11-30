@@ -88,5 +88,31 @@ bindsym --locked XF86MonBrightnessUp exec brightnessctl set 5%+
 bindsym $mod+s exec ~/.local/bin/screenshot full
 bindsym $mod+Shift+s exec ~/.local/bin/screenshot region
 bindsym $mod+c exec ~/.local/bin/screenshot clip
-bindsym $mod+r exec ~/.local/bin/screen-rec toggle
+bindsym $mod+Ctrl+r exec ~/.local/bin/screen-rec toggle
 bindsym $mod+Shift+r exec ~/.local/bin/screen-rec region
+
+# --- Resize mode (Sway default) ---
+bindsym $mod+r mode "resize"
+mode "resize" {
+    # left will shrink the containers width
+    # right will grow the containers width
+    # up will shrink the containers height
+    # down will grow the containers height
+    bindsym Left resize shrink width 10px
+    bindsym Down resize grow height 10px
+    bindsym Up resize shrink height 10px
+    bindsym Right resize grow width 10px
+
+    bindsym Shift+Left resize shrink width 1px
+    bindsym Shift+Down resize grow height 1px
+    bindsym Shift+Up resize shrink height 1px
+    bindsym Shift+Right resize grow width 1px
+
+    bindsym h resize shrink width 10px
+    bindsym j resize grow height 10px
+    bindsym k resize shrink height 10px
+    bindsym l resize grow width 10px
+
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
