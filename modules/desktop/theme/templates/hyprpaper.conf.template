@@ -1,7 +1,0 @@
-splash = false
-ipc = on
-wallpaper {
-    monitor =
-    path = __WALLPAPER_PATH__
-    fit_mode = cover
-}

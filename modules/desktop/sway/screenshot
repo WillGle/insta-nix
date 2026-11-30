@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Save a timestamped screenshot and copy it to the clipboard.
-# The hyprland-helpers.nix wrapper supplies notify-send through runtimeInputs.
+# The Sway helper wrapper supplies notify-send through runtimeInputs.
 set -euo pipefail
 export PATH="$PATH:/run/current-system/sw/bin"
 

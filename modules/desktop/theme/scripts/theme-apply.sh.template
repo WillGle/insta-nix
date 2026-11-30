@@ -11,9 +11,7 @@ MV_BIN="__MV_BIN__"
 RM_BIN="__RM_BIN__"
 CMP_BIN="__CMP_BIN__"
 SYSTEMCTL_BIN="__SYSTEMCTL_BIN__"
-LS_BIN="__LS_BIN__"
 HEAD_BIN="__HEAD_BIN__"
-HYPRCTL_BIN="__HYPRCTL_BIN__"
 DUNSTCTL_BIN="__DUNSTCTL_BIN__"
 SHA256_BIN="__SHA256_BIN__"
 CAT_BIN="__CAT_BIN__"
@@ -113,7 +111,7 @@ fi
 STAGE_DIR="$("$MKTEMP_BIN" -d "$THEME_GENERATED_DIR/.stage.XXXXXX")"
 trap '"$RM_BIN" -rf "$STAGE_DIR"' EXIT INT TERM
 
-GENERATED_OUTPUTS="waybar.css rofi.rasi hyprlock.conf hyprland-decoration.conf nvim-matugen.lua hyprpaper.conf dunstrc palette.json"
+GENERATED_OUTPUTS="waybar.css rofi.rasi nvim-matugen.lua dunstrc palette.json"
 
 escape_sed() {
   printf '%s' "$1" | "$SED_BIN" 's/[\/&]/\\&/g'
@@ -347,36 +345,6 @@ store_selection() {
   "$MV_BIN" "$tmp" "$THEME_WALLPAPER_POINTER"
 }
 
-# Use the current socket path, with a fallback for Hyprland before 0.41.
-ensure_hypr_signature() {
-  local dir candidate
-
-  [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || return 0
-
-  for dir in "${XDG_RUNTIME_DIR:-}/hypr" /tmp/hypr; do
-    [ "$dir" != "/hypr" ] || continue
-    [ -d "$dir" ] || continue
-    candidate="$("$LS_BIN" -1t "$dir" 2>/dev/null | "$HEAD_BIN" -n1 || true)"
-    if [ -n "$candidate" ]; then
-      HYPRLAND_INSTANCE_SIGNATURE="$candidate"
-      export HYPRLAND_INSTANCE_SIGNATURE
-      return 0
-    fi
-  done
-}
-
-# If Hyprland or hyprpaper is stopped, load this config on its next start.
-sync_hyprpaper() {
-  ensure_hypr_signature
-  [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || return 0
-
-  # Hyprpaper 0.8 uses a single request; preload/unload/listloaded were removed.
-  if ! "$HYPRCTL_BIN" hyprpaper wallpaper ",$WALLPAPER,cover"; then
-    log "hyprpaper refused to display $WALLPAPER"
-    return 1
-  fi
-}
-
 # The Sway service reads the pointer on start; restart it after a change.
 sync_swaybg() {
   [ -n "${SWAYSOCK:-}" ] || [ "${XDG_CURRENT_DESKTOP:-}" = "sway" ] || return 0
@@ -443,10 +411,7 @@ fi
 
 render_template "$THEME_TEMPLATE_DIR/waybar.css.template" "$STAGE_DIR/waybar.css"
 render_template "$THEME_TEMPLATE_DIR/rofi.rasi.template" "$STAGE_DIR/rofi.rasi"
-render_template "$THEME_TEMPLATE_DIR/hyprlock.conf.template" "$STAGE_DIR/hyprlock.conf"
-render_template "$THEME_TEMPLATE_DIR/hyprland-decoration.conf.template" "$STAGE_DIR/hyprland-decoration.conf"
 render_template "$THEME_TEMPLATE_DIR/nvim-colors.lua.template" "$STAGE_DIR/nvim-matugen.lua"
-render_template "$THEME_TEMPLATE_DIR/hyprpaper.conf.template" "$STAGE_DIR/hyprpaper.conf"
 render_template "$THEME_TEMPLATE_DIR/dunstrc.template" "$STAGE_DIR/dunstrc"
 
 verify_signal_palette "$STAGE_DIR/waybar.css"
@@ -454,18 +419,14 @@ verify_no_placeholder "$STAGE_DIR/dunstrc"
 
 # Commit the generation.
 
-# Track changes only for live reloads; refresh hyprpaper using the content stamp.
+# Track changes only for live reloads.
 waybar_changed=0
-hyprland_changed=0
 dunst_changed=0
 
 apply_if_changed "$STAGE_DIR/waybar.css" "$THEME_GENERATED_DIR/waybar.css" waybar_changed
 apply_if_changed "$STAGE_DIR/rofi.rasi" "$THEME_GENERATED_DIR/rofi.rasi" -
-apply_if_changed "$STAGE_DIR/hyprlock.conf" "$THEME_GENERATED_DIR/hyprlock.conf" -
-apply_if_changed "$STAGE_DIR/hyprland-decoration.conf" "$THEME_GENERATED_DIR/hyprland-decoration.conf" hyprland_changed
 apply_if_changed "$STAGE_DIR/nvim-matugen.lua" "$THEME_GENERATED_DIR/nvim-matugen.lua" -
 apply_if_changed "$STAGE_DIR/dunstrc" "$THEME_GENERATED_DIR/dunstrc" dunst_changed
-apply_if_changed "$STAGE_DIR/hyprpaper.conf" "$THEME_GENERATED_DIR/hyprpaper.conf" -
 apply_if_changed "$PALETTE_TMP" "$THEME_GENERATED_DIR/palette.json" -
 
 store_selection
@@ -485,18 +446,12 @@ if [ "$waybar_changed" -eq 1 ] && "$SYSTEMCTL_BIN" --user is-active --quiet wayb
   fi
 fi
 
-if [ "$hyprland_changed" -eq 1 ]; then
-  ensure_hypr_signature
-  "$HYPRCTL_BIN" reload config-only >/dev/null 2>&1 || true
-fi
-
 # Reload without restarting Dunst or dropping queued notifications.
 if [ "$dunst_changed" -eq 1 ]; then
   "$DUNSTCTL_BIN" reload >/dev/null 2>&1 || true
 fi
 
 # Always refresh after a stamp change: the same path may contain new image bytes.
-sync_hyprpaper || true
 sync_swaybg || true
 
 if [ "$PALETTE_SOURCE" = "fallback" ]; then

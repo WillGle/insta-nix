@@ -133,11 +133,9 @@ in
     enable = true;
     wlr.enable = config.programs.sway.enable;
     extraPortals = with pkgs; [
-      xdg-desktop-portal-hyprland
       xdg-desktop-portal-gtk
     ];
     config.common.default = [
-      "hyprland"
       "gtk"
     ];
     config.common."org.freedesktop.impl.portal.Wallpaper" = [ "gtk" ];
@@ -155,7 +153,6 @@ in
     QT_AUTO_SCREEN_SCALE_FACTOR = "0";
   };
   programs = {
-    hyprland.enable = true;
     sway = {
       enable = true;
       # The Home Manager config starts the session target.

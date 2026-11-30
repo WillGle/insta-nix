@@ -17,17 +17,13 @@ let
   inherit (scripts) mkScript scriptFile;
 
   networkLib = ../lib/network.sh;
-  configDir = "${config.xdg.configHome}/waybar";
   reloadWaybar = ''
     if ${pkgs.systemd}/bin/systemctl --user is-active --quiet waybar.service; then
       ${pkgs.systemd}/bin/systemctl --user reload waybar.service
     fi
   '';
   startWaybar = pkgs.writeShellScript "start-waybar" ''
-    if [ "''${XDG_CURRENT_DESKTOP:-}" = sway ]; then
-      exec ${config.programs.waybar.package}/bin/waybar -c "${configDir}/config.sway.jsonc"
-    fi
-    exec ${config.programs.waybar.package}/bin/waybar
+    exec ${config.programs.waybar.package}/bin/waybar -c "${config.xdg.configHome}/waybar/config.jsonc"
   '';
 in
 
@@ -50,18 +46,19 @@ in
       source = ./assets/config.jsonc;
       onChange = reloadWaybar;
     };
-    "waybar/config.sway.jsonc" = {
-      text = builtins.replaceStrings [ ''"hyprland/workspaces",'' ] [ ''"sway/workspaces",'' ] (
-        builtins.readFile ./assets/config.jsonc
-      );
-      onChange = reloadWaybar;
-    };
     "waybar/style.css".text = ''
       @import url("file://${themeGeneratedDir}/waybar.css");
     '';
   };
 
   home.file = {
+    ".local/bin/toggle-waybar" = scriptFile (mkScript {
+      name = "toggle-waybar";
+      runtimeInputs = with pkgs; [
+        systemd
+      ];
+    });
+
     ".local/bin/bluetooth-gui" = scriptFile (mkScript {
       name = "bluetooth-gui";
       runtimeInputs = with pkgs; [

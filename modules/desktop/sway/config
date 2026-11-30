@@ -39,7 +39,7 @@ bindsym $mod+Escape exec rofi-hub-menu power
 
 # --- Desktop ---
 # Toggle Waybar
-bindsym $mod+w exec ~/.config/hypr/toggle_waybar.sh
+bindsym $mod+w exec ~/.local/bin/toggle-waybar
 bindsym $mod+p exec ~/.local/bin/monitor-setup
 # Lock Screen
 bindsym $mod+l exec ~/.local/bin/theme-lock

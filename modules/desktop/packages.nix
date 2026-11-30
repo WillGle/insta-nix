@@ -7,8 +7,6 @@
     cliphist
     dunst
     grim
-    hyprlock
-    hyprpaper
     # Expose notify-send on the interactive PATH; scripts pin their own copy.
     libnotify
     playerctl

@@ -4,18 +4,4 @@ set -euo pipefail
 
 SWAYLOCK_BIN="__SWAYLOCK_BIN__"
 
-# Sway uses swaylock and its PAM service; Hyprland keeps Hyprlock.
-if [ "${XDG_CURRENT_DESKTOP:-}" = "sway" ]; then
-  exec "$SWAYLOCK_BIN" -f -c "__BASE__" "$@"
-fi
-
-HYPRLOCK_BIN="__HYPRLOCK_BIN__"
-GENERATED_DIR="__THEME_GENERATED_DIR__"
-CONFIG="${GENERATED_DIR}/hyprlock.conf"
-
-if [ ! -s "$CONFIG" ]; then
-  echo "theme-lock: missing generated Hyprlock config at $CONFIG" >&2
-  exit 1
-fi
-
-exec "$HYPRLOCK_BIN" --config "$CONFIG" "$@"
+exec "$SWAYLOCK_BIN" -f -c "__BASE__" "$@"

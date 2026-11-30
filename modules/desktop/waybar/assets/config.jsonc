@@ -3,7 +3,7 @@
   "position": "top",
   "height": 34,
   "modules-left": [
-    "hyprland/workspaces",
+    "sway/workspaces",
     "clock#time",
     "clock#calendar"
   ],
@@ -22,13 +22,6 @@
     "custom/network_info",
     "tray"
   ],
-  "hyprland/workspaces": {
-    "format": "{name}",
-    "sort-by": "number",
-    "persistent-workspaces": {
-      "*": [1, 2, 3, 4, 5]
-    }
-  },
   "sway/workspaces": {
     "format": "{name}",
     "persistent-workspaces": {

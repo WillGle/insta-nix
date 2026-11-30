@@ -10,10 +10,11 @@ let
   themeWallpaperPath = lib.optionalString (osConfig.theme.wallpaper.source != null) (
     toString osConfig.theme.wallpaper.source
   );
-  mkScript = import ../../../lib/mk-script.nix {
+  scripts = import ../../../lib/mk-home-script.nix {
     inherit pkgs lib;
     defaultDir = ./.;
   };
+  inherit (scripts) mkScript scriptFile;
   wallpaper = mkScript {
     name = "sway-wallpaper";
     runtimeInputs = with pkgs; [
@@ -44,6 +45,42 @@ let
       sway
     ];
   };
+  monitor = mkScript {
+    name = "sway-monitor-setup";
+    runtimeInputs = with pkgs; [
+      jq
+      libnotify
+      rofi
+      sway
+    ];
+  };
+  screenshot = mkScript {
+    name = "screenshot";
+    runtimeInputs = with pkgs; [
+      coreutils
+      grim
+      libnotify
+      slurp
+      wl-clipboard
+    ];
+  };
+  screenRec = mkScript {
+    name = "screen-rec";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gnugrep
+      jq
+      libnotify
+      procps
+      slurp
+      wf-recorder
+      wireplumber
+    ];
+    vars = {
+      signalCritical = osConfig.theme.signal.critical;
+      themeAccent = osConfig.theme.colors.accent;
+    };
+  };
 in
 lib.mkIf osConfig.programs.sway.enable {
   wayland.windowManager.sway = {
@@ -70,6 +107,12 @@ lib.mkIf osConfig.programs.sway.enable {
       + ''
         seat * xcursor_theme ${osConfig.theme.cursor.name} ${toString osConfig.theme.cursor.size}
       '';
+  };
+
+  home.file = {
+    ".local/bin/screenshot" = scriptFile screenshot;
+    ".local/bin/screen-rec" = scriptFile screenRec;
+    ".local/bin/monitor-setup" = scriptFile monitor;
   };
 
   systemd.user.services.swayidle = {

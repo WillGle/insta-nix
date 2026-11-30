@@ -106,10 +106,7 @@ let
     CMP_BIN = "${pkgs.diffutils}/bin/cmp";
     FLOCK_BIN = "${pkgs.util-linux}/bin/flock";
     SYSTEMCTL_BIN = "${pkgs.systemd}/bin/systemctl";
-    LS_BIN = "${pkgs.coreutils}/bin/ls";
     HEAD_BIN = "${pkgs.coreutils}/bin/head";
-    HYPRCTL_BIN = "${pkgs.hyprland}/bin/hyprctl";
-    HYPRLOCK_BIN = "${pkgs.hyprlock}/bin/hyprlock";
     SWAYLOCK_BIN = "${pkgs.swaylock}/bin/swaylock";
     DUNSTCTL_BIN = "${pkgs.dunst}/bin/dunstctl";
     THEME_STATIC_ENV = themeStaticEnv;
@@ -171,19 +168,8 @@ let
   rofiSeed = pkgs.writeText "theme-rofi.rasi" (
     checkRendered "theme-rofi.rasi" [ ] (renderTheme ./templates/rofi.rasi.template)
   );
-  hyprlockSeed = pkgs.writeText "theme-hyprlock.conf" (
-    checkRendered "theme-hyprlock.conf" [ ] (renderTheme ./templates/hyprlock.conf.template)
-  );
-  hyprlandSeed = pkgs.writeText "theme-hyprland-decoration.conf" (
-    checkRendered "theme-hyprland-decoration.conf" [ ] (
-      renderTheme ./templates/hyprland-decoration.conf.template
-    )
-  );
   nvimSeed = pkgs.writeText "theme-nvim-matugen.lua" (
     checkRendered "theme-nvim-matugen.lua" [ ] (renderTheme ./templates/nvim-colors.lua.template)
-  );
-  hyprpaperSeed = pkgs.writeText "theme-hyprpaper.conf" (
-    checkRendered "theme-hyprpaper.conf" [ ] (renderTheme ./templates/hyprpaper.conf.template)
   );
   dunstSeed = pkgs.writeText "theme-dunstrc" (
     checkRendered "theme-dunstrc" [ ] (renderTheme ./templates/dunstrc.template)
@@ -388,8 +374,6 @@ in
       pcall(vim.cmd.colorscheme, "matugen")
     '';
 
-    "hypr/hyprpaper.conf".source = generatedLink "hyprpaper.conf";
-
     # Link to theme-apply output so Home Manager cannot overwrite runtime changes.
     "dunst/dunstrc".source = generatedLink "dunstrc";
   };
@@ -420,17 +404,8 @@ in
         if [ ! -e "${themeGeneratedDir}/rofi.rasi" ]; then
           ${pkgs.coreutils}/bin/cp "${rofiSeed}" "${themeGeneratedDir}/rofi.rasi"
         fi
-        if [ ! -e "${themeGeneratedDir}/hyprlock.conf" ]; then
-          ${pkgs.coreutils}/bin/cp "${hyprlockSeed}" "${themeGeneratedDir}/hyprlock.conf"
-        fi
-        if [ ! -e "${themeGeneratedDir}/hyprland-decoration.conf" ]; then
-          ${pkgs.coreutils}/bin/cp "${hyprlandSeed}" "${themeGeneratedDir}/hyprland-decoration.conf"
-        fi
         if [ ! -e "${themeGeneratedDir}/nvim-matugen.lua" ]; then
           ${pkgs.coreutils}/bin/cp "${nvimSeed}" "${themeGeneratedDir}/nvim-matugen.lua"
-        fi
-        if [ ! -e "${themeGeneratedDir}/hyprpaper.conf" ]; then
-          ${pkgs.coreutils}/bin/cp "${hyprpaperSeed}" "${themeGeneratedDir}/hyprpaper.conf"
         fi
         if [ ! -e "${themeGeneratedDir}/dunstrc" ]; then
           ${pkgs.coreutils}/bin/cp "${dunstSeed}" "${themeGeneratedDir}/dunstrc"

@@ -36,15 +36,15 @@ Hosts do not import feature Home Manager modules.
 |---|---|---|---|
 | `modules/desktop/default.nix` | NixOS | SDDM, audio, input method, portal, Qt, nix-ld, MIME defaults, desktop platform; wires HM `home.nix` | Hosts with desktop |
 | `modules/desktop/mime.nix` | NixOS | System MIME defaults in `/etc/xdg/mimeapps.list` | Desktop default |
-| `modules/desktop/home.nix` | Home Manager | Theme, session, Hyprland, Waybar, Rofi | Desktop default |
+| `modules/desktop/home.nix` | Home Manager | Theme, session, input method, Sway, Waybar, Rofi | Desktop default |
 | `modules/desktop/packages.nix` | NixOS | Desktop integration packages, fonts, cursors, Rofi override | Desktop default |
 | `modules/desktop/bluetooth.nix` | NixOS + HM dconf | Blueman service, D-Bus/systemd packages, dconf plugin list | Desktop default |
-| `modules/desktop/session.nix` | Home Manager | Wallpaper, theme, Hyprpaper, Dunst, Udiskie, Blueman, Cliphist, Polkit user services | Desktop home |
+| `modules/desktop/session.nix` | Home Manager | Wallpaper portal, Dunst, Udiskie, Blueman, Cliphist, Polkit user services | Desktop home |
 | `modules/desktop/theme/default.nix` | NixOS | Theme option schema and assertions | Desktop default |
 | `modules/desktop/theme/defaults.nix` | Nix | Default color, font, cursor, and wallpaper values | Theme default |
 | `modules/desktop/theme/home.nix` | Home Manager | Template deployment, generated links, theme-apply/wallpaper scripts | Desktop home |
-| `modules/desktop/hyprland/default.nix` | Home Manager | Hyprland config/assets, helper scripts, session target | Desktop home |
-| `modules/desktop/hyprland/input-method.nix` | Home Manager | Fcitx5 session-start boundary | Hyprland module |
+| `modules/desktop/sway/default.nix` | Home Manager | Sway config/assets, helper scripts, wallpaper/lock services, session target | Desktop home |
+| `modules/desktop/input-method.nix` | Home Manager | Fcitx5 session-start boundary | Desktop home |
 | `modules/desktop/waybar/default.nix` | Home Manager | Waybar config, bar helpers, user unit lifecycle | Desktop home |
 | `modules/desktop/rofi/default.nix` | Home Manager | Rofi base theme/config and general modes | Desktop home |
 | `modules/desktop/lib/network.sh` | Shell library | NetworkManager query helpers | Waybar network info |
@@ -73,4 +73,4 @@ Hosts do not import feature Home Manager modules.
 | Helper | Owns | Used by |
 |---|---|---|
 | `lib/mk-script.nix` | `writeShellApplication` wrapper for shebang assets with placeholder rendering | System and desktop modules |
-| `lib/mk-home-script.nix` | Home Manager `mkScript` + `scriptFile` pair | Hyprland, Rofi, Waybar |
+| `lib/mk-home-script.nix` | Home Manager `mkScript` + `scriptFile` pair | Sway, Rofi, Waybar |

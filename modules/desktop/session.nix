@@ -58,20 +58,6 @@ in
       };
     };
 
-    hyprpaper = {
-      Unit = {
-        Description = "Hyprland wallpaper daemon";
-        After = [ "hyprland-session.target" ];
-        PartOf = [ "hyprland-session.target" ];
-      };
-      Service = {
-        ExecStart = "${pkgs.hyprpaper}/bin/hyprpaper";
-        Restart = "on-failure";
-        RestartSec = "2s";
-      };
-      Install.WantedBy = [ "hyprland-session.target" ];
-    };
-
     dunst = {
       Unit = {
         Description = "Dunst notification daemon";
