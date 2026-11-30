@@ -5,7 +5,7 @@
   # under hosts/<host>/packages.nix.
   #
   # Self-updating GUI apps come from Flathub instead: Brave, VS Code,
-  # Obsidian, Discord, LosslessCut, and Signal. The CAD/EDA/3D tools are also
+  # Obsidian, Discord, LosslessCut, Zotero, and Signal. The CAD/EDA/3D tools are also
   # Flathub apps: org.kicad.KiCad, org.freecad.FreeCAD,
   # org.openscad.OpenSCAD, org.blender.Blender, and org.librepcb.LibrePCB.
   home.packages = with pkgs; [
@@ -22,7 +22,6 @@
     gsimplecal
     wpsoffice
     pkgsUnstable.xournalpp
-    zotero
 
     # Downloads
     misterdownloadmanager

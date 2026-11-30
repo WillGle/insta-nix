@@ -6,7 +6,7 @@ not reinstall these apps.
 
 - Flatpak is enabled system-wide in `modules/desktop/default.nix`.
 - User apps are installed in **user scope**; Signal uses **system scope**.
-- Versions recorded on **2026-11-11**; the `stable` branch updates itself.
+- Versions recorded on **2026-11-11** unless noted; the `stable` branch updates itself.
 
 ## Apps
 
@@ -17,6 +17,7 @@ not reinstall these apps.
 | VS Code | `com.visualstudio.code` | user | 1.139.1 | |
 | Obsidian | `md.obsidian.Obsidian` | user | 1.15.0 | |
 | LosslessCut | `no.mifi.losslesscut` | user | 3.69.0 | |
+| Zotero | `org.zotero.Zotero` | user | 10.0.8 | Checked 2026-11-30 |
 | Blender | `org.blender.Blender` | user | 5.2 | LTS 5.2.0 |
 | FreeCAD | `org.freecad.FreeCAD` | user | 1.1.4 | |
 | KiCad | `org.kicad.KiCad` | user | 10.0.8 | Includes libraries |
@@ -45,6 +46,7 @@ flatpak install --user -y flathub \
   com.visualstudio.code \
   md.obsidian.Obsidian \
   no.mifi.losslesscut \
+  org.zotero.Zotero \
   org.blender.Blender \
   org.freecad.FreeCAD \
   org.kicad.KiCad \
