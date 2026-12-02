@@ -5,8 +5,9 @@ install target.
 
 ## Hosts
 
-- `laptop` — Hyprland desktop, Home Manager, local LLM tools, Waybar,
+- `laptop` — Sway desktop, Home Manager, local LLM tools, Waybar,
   Rofi.
+- `laptop-base` — minimal recovery profile for installing the laptop over SSH.
 - `minimal` — console-only NixOS for fresh installs and older hardware.
 
 ```bash
@@ -15,18 +16,9 @@ nix flake show --no-write-lock-file git+file:///etc/nixos
 
 ## Install
 
-The installer wipes the target disk. UEFI x86_64 only; no swap.
-
-```bash
-curl -fsSLO https://raw.githubusercontent.com/WillGle/insta-nix/main/install.sh
-sudo bash install.sh --disk /dev/nvme0n1
-sudo reboot
-```
-
-The default host is `minimal`: console NixOS, NetworkManager, user `will`, no
-desktop, no Home Manager. See
-[`docs/guides/INSTALL.md`](./docs/guides/INSTALL.md) for options and
-troubleshooting.
+Boot the NixOS Minimal ISO and install a prebuilt, verified release from the
+controller. See the [remote install guide](./docs/guides/INSTALL.md) for the
+builder, disk preflight and post-reboot checks.
 
 ## Check, build, switch
 
@@ -119,7 +111,7 @@ source.
 - **Wallpaper** — Nautilus **Set as Background**, `wallpaper pick`, or
   `wallpaper set <image>`. `wallpaper set` copies the image to
   `~/.local/state/theme/wallpapers/`, Matugen updates the palette, and
-  Hyprpaper applies it. SDDM keeps a separate image.
+  swaybg applies it. SDDM keeps a separate image.
 
 ## Docs
 
