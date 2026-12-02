@@ -7,6 +7,7 @@ export PATH="$PATH:/run/current-system/sw/bin"
 
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/screen-rec"
 REC_PID="$STATE_DIR/rec.pid"
+RENDER_DEVICE=@renderDevice@
 OUT_FILE="$STATE_DIR/out.path"
 # Persist the audio choice across reboots.
 MODE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/screen-rec/audio-mode"
@@ -35,8 +36,24 @@ refresh_bar() {
   pkill -RTMIN+9 -x waybar 2>/dev/null || pkill -RTMIN+9 -x .waybar-wrapped 2>/dev/null || true
 }
 
+process_start() {
+  local statline fields
+  IFS= read -r statline 2>/dev/null < "/proc/$1/stat" || return 1
+  read -r -a fields <<< "${statline##*) }"
+  [[ "${fields[0]:-}" != Z && -n "${fields[19]:-}" ]] || return 1
+  printf "%s" "${fields[19]}"
+}
+
+process_matches() {
+  local start
+  [[ "$1" =~ ^[1-9][0-9]*$ && "$2" =~ ^[0-9]+$ ]] || return 1
+  start="$(process_start "$1")" || return 1
+  [[ "$start" == "$2" ]]
+}
+
 is_recording() {
-  [ -s "$REC_PID" ] && kill -0 "$(cat "$REC_PID")" 2>/dev/null
+  local pid start
+  [[ -s "$REC_PID" ]] && read -r pid start < "$REC_PID" && process_matches "$pid" "$start"
 }
 
 audio_mode() {
@@ -131,18 +148,18 @@ audio_device() {
 }
 
 stop_recording() {
-  local pid file
-  pid="$(cat "$REC_PID" 2>/dev/null || true)"
+  local pid start file
+  read -r pid start < "$REC_PID" || return 1
   file="$(cat "$OUT_FILE" 2>/dev/null || true)"
 
   # SIGINT flushes the encoder and container; SIGTERM leaves an unplayable file.
-  [ -n "$pid" ] && kill -INT "$pid" 2>/dev/null || true
+  process_matches "$pid" "$start" && kill -INT "$pid" 2>/dev/null || true
   for _ in $(seq 1 100); do
-    kill -0 "$pid" 2>/dev/null || break
+    process_matches "$pid" "$start" || break
     sleep 0.1
   done
 
-  if kill -0 "$pid" 2>/dev/null; then
+  if process_matches "$pid" "$start"; then
     notify_error "Recorder is still stopping; try again shortly"
     return 1
   fi
@@ -175,9 +192,13 @@ start_recording() {
 
   mkdir -p "$OUT_DIR" "$STATE_DIR"
   local file
-  file="$OUT_DIR/screenrec-$(date +%Y%m%d-%H%M%S).mp4"
+  file="$OUT_DIR/screenrec-$(date +%Y%m%d-%H%M%S-%N).mp4"
 
-  local args=(-c h264_vaapi -d /dev/dri/renderD128 -f "$file")
+  if [[ ! -c "$RENDER_DEVICE" ]]; then
+    notify_error "VAAPI render device is unavailable: $RENDER_DEVICE"
+    return 1
+  fi
+  local args=(-c h264_vaapi -d "$RENDER_DEVICE" -f "$file")
   if [ -n "$geometry" ]; then
     # A selected region can have odd pixel dimensions after output scaling.
     # The VAAPI H.264 encoder deadlocks when width and height are both
@@ -193,15 +214,16 @@ start_recording() {
 
   local err_log="$STATE_DIR/recorder.log"
   rm -f "$err_log"
-  wf-recorder "${args[@]}" >"$STATE_DIR/recorder.out" 2>"$err_log" &
-  local rec_pid=$!
-  printf '%s\n' "$rec_pid" > "$REC_PID"
+  wf-recorder "${args[@]}" >"$STATE_DIR/recorder.out" 2>"$err_log" {lock_fd}>&- &
+  local rec_pid=$! rec_start
+  rec_start="$(process_start "$rec_pid")" || rec_start=""
+  printf '%s %s\n' "$rec_pid" "$rec_start" > "$REC_PID"
   printf '%s\n' "$file" > "$OUT_FILE"
   refresh_bar
 
   # Fail fast if the encoder exits immediately instead of reporting success.
   sleep 0.5
-  if ! kill -0 "$rec_pid" 2>/dev/null; then
+  if ! process_matches "$rec_pid" "$rec_start"; then
     local failure
     failure="$(tail -n 5 "$err_log" 2>/dev/null | tr '\n' ' ')"
     rm -f "$REC_PID" "$OUT_FILE" "$file" \
@@ -212,6 +234,14 @@ start_recording() {
   fi
 
   notify-send "Screen recording" "Started${geometry:+ (region)} · $(audio_label)"
+}
+
+toggle_recording() {
+  local lock_fd
+  mkdir -p "$STATE_DIR"
+  exec {lock_fd}>"$STATE_DIR/toggle.lock"
+  flock "$lock_fd"
+  if is_recording; then stop_recording; else start_recording "$1"; fi
 }
 
 case "${1:-toggle}" in
@@ -229,10 +259,10 @@ case "${1:-toggle}" in
     fi
     ;;
   toggle)
-    if is_recording; then stop_recording; else start_recording full; fi
+    toggle_recording full
     ;;
   region)
-    if is_recording; then stop_recording; else start_recording region; fi
+    toggle_recording region
     ;;
   audio)
     choose_audio_mode

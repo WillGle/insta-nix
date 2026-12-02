@@ -8,7 +8,7 @@
 let
   inherit (osConfig.theme) signal;
   themeAccent = osConfig.theme.colors.accent;
-  themeGeneratedDir = "${config.xdg.configHome}/theme/generated";
+  themeGeneratedDir = "${config.xdg.configHome}/theme/generated/current";
 
   scripts = import ../../../lib/mk-home-script.nix {
     inherit pkgs lib;

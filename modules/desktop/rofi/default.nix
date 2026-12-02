@@ -3,7 +3,7 @@
   ...
 }:
 let
-  themeGeneratedDir = "${config.xdg.configHome}/theme/generated";
+  themeGeneratedDir = "${config.xdg.configHome}/theme/generated/current";
   generatedLink = path: config.lib.file.mkOutOfStoreSymlink "${themeGeneratedDir}/${path}";
 in
 {

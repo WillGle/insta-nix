@@ -48,7 +48,7 @@
     "exec": "$HOME/.local/bin/waybar-memory-info",
     "return-type": "json",
     // Limit expensive memory/process scans to every two seconds.
-    "interval": 2,
+    "interval": 5,
     "on-click": "$HOME/.local/bin/waybar-disk-info toggle",
     "tooltip": true
   },
@@ -58,7 +58,7 @@
     "exec": "$HOME/.local/bin/waybar-disk-info",
     "return-type": "json",
     // Refresh temperatures while the block is open.
-    "interval": 2,
+    "interval": 5,
     "signal": 8,
     "tooltip": true
   },
@@ -88,7 +88,7 @@
     "exec": "$HOME/.local/bin/waybar-power-monitor apu",
     "return-type": "json",
     "format": "{}",
-    "interval": 2,
+    "interval": 5,
     "on-click": "$HOME/.local/bin/waybar-power-monitor toggle",
     "tooltip": true
   },
@@ -96,7 +96,7 @@
     "exec": "$HOME/.local/bin/waybar-power-monitor pwr",
     "return-type": "json",
     "format": "{}",
-    "interval": 2,
+    "interval": 5,
     "signal": 2,
     "on-click": "$HOME/.local/bin/waybar-power-monitor bmode-toggle",
     "tooltip": true

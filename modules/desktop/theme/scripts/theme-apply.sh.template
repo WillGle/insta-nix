@@ -8,6 +8,7 @@ SED_BIN="__SED_BIN__"
 MKTEMP_BIN="__MKTEMP_BIN__"
 MKDIR_BIN="__MKDIR_BIN__"
 MV_BIN="__MV_BIN__"
+LN_BIN="__LN_BIN__"
 RM_BIN="__RM_BIN__"
 CMP_BIN="__CMP_BIN__"
 SYSTEMCTL_BIN="__SYSTEMCTL_BIN__"
@@ -98,7 +99,8 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-"$MKDIR_BIN" -p "$THEME_GENERATED_DIR" "$THEME_STATE_DIR" "$THEME_WALLPAPER_STORE"
+GENERATION_ROOT="${THEME_GENERATED_DIR%/current}"
+"$MKDIR_BIN" -p "$GENERATION_ROOT/generations" "$THEME_STATE_DIR" "$THEME_WALLPAPER_STORE"
 
 # Serialize generations without changing argv; release the lock on exit.
 exec 9>>"$THEME_LOCK_FILE"
@@ -107,8 +109,8 @@ if ! "$FLOCK_BIN" -w 60 9; then
   exit 1
 fi
 
-# Stage on the same filesystem for atomic per-file renames.
-STAGE_DIR="$("$MKTEMP_BIN" -d "$THEME_GENERATED_DIR/.stage.XXXXXX")"
+# Stage on the same filesystem for atomic publication.
+STAGE_DIR="$("$MKTEMP_BIN" -d "$GENERATION_ROOT/.stage.XXXXXX")"
 trap '"$RM_BIN" -rf "$STAGE_DIR"' EXIT INT TERM
 
 GENERATED_OUTPUTS="waybar.css rofi.rasi nvim-matugen.lua dunstrc palette.json swaylock.conf"
@@ -322,21 +324,6 @@ verify_no_placeholder() {
   fi
 }
 
-# Argument 3 is the changed-output flag, or "-" when no reload is needed.
-apply_if_changed() {
-  local src="$1"
-  local dest="$2"
-  local changed_var="$3"
-
-  if [ ! -f "$dest" ] || ! "$CMP_BIN" -s "$src" "$dest"; then
-    "$MV_BIN" "$src" "$dest"
-    if [ "$changed_var" != "-" ]; then
-      printf -v "$changed_var" '1'
-    fi
-  else
-    "$RM_BIN" -f "$src"
-  fi
-}
 
 # Persist the selection only once the generation it produced has been committed.
 store_selection() {
@@ -421,29 +408,23 @@ verify_signal_palette "$STAGE_DIR/waybar.css"
 verify_no_placeholder "$STAGE_DIR/dunstrc"
 verify_no_placeholder "$STAGE_DIR/swaylock.conf"
 
-# Commit the generation.
-
-# Track changes only for live reloads.
+# Compare before replacing current so only changed consumers reload.
 waybar_changed=0
 dunst_changed=0
-
-apply_if_changed "$STAGE_DIR/waybar.css" "$THEME_GENERATED_DIR/waybar.css" waybar_changed
-apply_if_changed "$STAGE_DIR/rofi.rasi" "$THEME_GENERATED_DIR/rofi.rasi" -
-apply_if_changed "$STAGE_DIR/nvim-matugen.lua" "$THEME_GENERATED_DIR/nvim-matugen.lua" -
-apply_if_changed "$STAGE_DIR/dunstrc" "$THEME_GENERATED_DIR/dunstrc" dunst_changed
-apply_if_changed "$STAGE_DIR/swaylock.conf" "$THEME_GENERATED_DIR/swaylock.conf" -
-apply_if_changed "$PALETTE_TMP" "$THEME_GENERATED_DIR/palette.json" -
-
-store_selection
-
+"$CMP_BIN" -s "$STAGE_DIR/waybar.css" "$THEME_GENERATED_DIR/waybar.css" || waybar_changed=1
+"$CMP_BIN" -s "$STAGE_DIR/dunstrc" "$THEME_GENERATED_DIR/dunstrc" || dunst_changed=1
 if [ -n "$STAMP" ]; then
   printf '%s\n' "$STAMP" > "$STAGE_DIR/stamp"
-  "$MV_BIN" "$STAGE_DIR/stamp" "$STAMP_FILE"
-else
-  "$RM_BIN" -f "$STAMP_FILE"
 fi
 
-# Reloads are best effort: committed files must not be rolled back on reload failure.
+generation="generations/${STAGE_DIR##*/.stage.}"
+next_link="$STAGE_DIR/next"
+"$LN_BIN" -s "$generation" "$next_link"
+"$MV_BIN" -- "$STAGE_DIR" "$GENERATION_ROOT/$generation"
+"$MV_BIN" -Tf -- "$GENERATION_ROOT/$generation/next" "$THEME_GENERATED_DIR"
+store_selection
+
+# Reloads are best effort: committed files remain available if a service fails.
 
 if [ "$waybar_changed" -eq 1 ] && "$SYSTEMCTL_BIN" --user is-active --quiet waybar.service; then
   if ! "$SYSTEMCTL_BIN" --user reload waybar.service; then

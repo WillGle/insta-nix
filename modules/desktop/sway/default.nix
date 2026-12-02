@@ -73,12 +73,14 @@ let
       libnotify
       procps
       slurp
+      util-linux
       wf-recorder
       wireplumber
     ];
     vars = {
       signalCritical = osConfig.theme.signal.critical;
       themeAccent = osConfig.theme.colors.accent;
+      renderDevice = lib.escapeShellArg osConfig.instaNix.sway.recorderDevice;
     };
   };
 in
@@ -105,6 +107,7 @@ lib.mkIf osConfig.programs.sway.enable {
         [ touchpadStateConf (lib.getExe touchpad) (lib.getExe rotate) ]
         (builtins.readFile ./config)
       + ''
+        ${osConfig.instaNix.sway.outputConfig}
         seat * xcursor_theme ${osConfig.theme.cursor.name} ${toString osConfig.theme.cursor.size}
       '';
   };
@@ -121,9 +124,12 @@ lib.mkIf osConfig.programs.sway.enable {
       After = [ "sway-session.target" ];
       PartOf = [ "sway-session.target" ];
     };
-    Service.ExecStart = ''
-      ${pkgs.swayidle}/bin/swayidle -w idlehint 300 lock "${config.home.homeDirectory}/.local/bin/theme-lock" before-sleep "${config.home.homeDirectory}/.local/bin/theme-lock"
-    '';
+    Service = {
+      ExecStart = ''
+        ${pkgs.swayidle}/bin/swayidle -w idlehint 300 lock "${config.home.homeDirectory}/.local/bin/theme-lock" before-sleep "${config.home.homeDirectory}/.local/bin/theme-lock"
+      '';
+      Restart = "on-failure";
+    };
     Install.WantedBy = [ "sway-session.target" ];
   };
 

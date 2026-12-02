@@ -11,7 +11,7 @@ let
   themeRoot = "${config.xdg.configHome}/theme";
   # Keep personal wallpapers outside Home Manager-managed paths.
   wallpaperDropDir = "${config.home.homeDirectory}/Pictures/Wallpapers";
-  themeGeneratedDir = "${themeRoot}/generated";
+  themeGeneratedDir = "${themeRoot}/generated/current";
   themeTemplatesDir = "${themeRoot}/templates";
   themeStaticEnv = "${themeRoot}/static.env";
   themeApplyPath = "${themeRoot}/theme-apply";
@@ -26,6 +26,16 @@ let
   themeWallpaperStore = "${themeStateDir}/wallpapers";
   themeWallpaperPointer = "${themeStateDir}/wallpaper.path";
   themeLockFile = "${themeStateDir}/theme-apply.lock";
+
+  themeSeed = pkgs.runCommand "insta-nix-theme-seed" { } ''
+    mkdir -p "$out"
+    ln -s ${waybarSeed} "$out/waybar.css"
+    ln -s ${rofiSeed} "$out/rofi.rasi"
+    ln -s ${nvimSeed} "$out/nvim-matugen.lua"
+    ln -s ${dunstSeed} "$out/dunstrc"
+    ln -s ${paletteSeed} "$out/palette.json"
+    ln -s ${swaylockSeed} "$out/swaylock.conf"
+  '';
 
   generatedLink = path: config.lib.file.mkOutOfStoreSymlink "${themeGeneratedDir}/${path}";
 
@@ -101,6 +111,7 @@ let
     MKDIR_BIN = "${pkgs.coreutils}/bin/mkdir";
     MV_BIN = "${pkgs.coreutils}/bin/mv";
     CP_BIN = "${pkgs.coreutils}/bin/cp";
+    LN_BIN = "${pkgs.coreutils}/bin/ln";
     RM_BIN = "${pkgs.coreutils}/bin/rm";
     CAT_BIN = "${pkgs.coreutils}/bin/cat";
     OD_BIN = "${pkgs.coreutils}/bin/od";
@@ -413,25 +424,14 @@ in
 
     activation = {
       themeGeneratedSeed = lib.hm.dag.entryBetween [ "reloadSystemd" ] [ "linkGeneration" ] ''
-        mkdir -p "${themeGeneratedDir}"
-        if [ ! -e "${themeGeneratedDir}/waybar.css" ]; then
-          ${pkgs.coreutils}/bin/cp "${waybarSeed}" "${themeGeneratedDir}/waybar.css"
+        run mkdir -p "${themeRoot}/generated"
+        if [ ! -e "${themeGeneratedDir}" ]; then
+          run ${pkgs.coreutils}/bin/ln -sT "${themeSeed}" "${themeGeneratedDir}" || test -e "${themeGeneratedDir}"
         fi
-        if [ ! -e "${themeGeneratedDir}/rofi.rasi" ]; then
-          ${pkgs.coreutils}/bin/cp "${rofiSeed}" "${themeGeneratedDir}/rofi.rasi"
-        fi
-        if [ ! -e "${themeGeneratedDir}/nvim-matugen.lua" ]; then
-          ${pkgs.coreutils}/bin/cp "${nvimSeed}" "${themeGeneratedDir}/nvim-matugen.lua"
-        fi
-        if [ ! -e "${themeGeneratedDir}/dunstrc" ]; then
-          ${pkgs.coreutils}/bin/cp "${dunstSeed}" "${themeGeneratedDir}/dunstrc"
-        fi
-        if [ ! -e "${themeGeneratedDir}/palette.json" ]; then
-          ${pkgs.coreutils}/bin/cp "${paletteSeed}" "${themeGeneratedDir}/palette.json"
-        fi
-        if [ ! -e "${themeGeneratedDir}/swaylock.conf" ]; then
-          ${pkgs.coreutils}/bin/cp "${swaylockSeed}" "${themeGeneratedDir}/swaylock.conf"
-        fi
+        # Keep the legacy paths usable by tools outside Home Manager.
+        for file in waybar.css rofi.rasi nvim-matugen.lua dunstrc palette.json swaylock.conf; do
+          run ${pkgs.coreutils}/bin/ln -sTf -- "current/$file" "${themeRoot}/generated/$file"
+        done
       '';
 
       # Wait for seeding and systemd reload before applying the theme.
