@@ -47,7 +47,7 @@ fi
 
 REPO="$1"
 QUANT="${2:-UD-Q4_K_XL}"
-if ! [[ "$REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
+if ! [[ "$REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || ! safe_relative_path "$REPO"; then
   echo "invalid HuggingFace repo: $REPO (expected owner/name)" >&2
   exit 2
 fi
@@ -61,7 +61,25 @@ if [[ "$QUANT" == -* ]]; then
 fi
 
 DEST_ROOT="${LLM_MODELS_DIR:-/mnt/vault/lmstudio-models}"
-api_url="https://huggingface.co/api/models/$REPO"
+VAULT_DEVICE=@vaultDevice@
+check_vault() {
+  if [[ "$DEST_ROOT" != /mnt/vault && "$DEST_ROOT" != /mnt/vault/* ]]; then
+    return 0
+  fi
+  local expected actual
+  if [[ -n "$VAULT_DEVICE" && -b "$VAULT_DEVICE" ]] &&
+    expected="$(lsblk -dnro MAJ:MIN -- "$VAULT_DEVICE")" &&
+    actual="$(findmnt -nro MAJ:MIN --mountpoint /mnt/vault)" &&
+    [[ -n "$expected" && "$actual" == "$expected" ]]; then
+    return 0
+  fi
+  echo "Vault is not mounted from the configured device" >&2
+  return 1
+}
+if [[ "$DRY" != 1 ]]; then
+  check_vault
+fi
+api_url="https://huggingface.co/api/models/$REPO?blobs=true"
 
 if ! metadata="$(curl -fsSL "$api_url")"; then
   echo "failed to read HuggingFace metadata for '$REPO'" >&2
@@ -164,14 +182,35 @@ if [ "$DRY" = 1 ]; then
   exit 0
 fi
 
+check_vault
 mkdir -p "$dest"
+exec 9>"$dest/.llm-pull.lock"
+flock 9
+check_vault
+
+checksum_matches() {
+  local sum
+  sum="$(sha256sum < "$2")" || return 1
+  [[ "${sum%% *}" == "$1" ]]
+}
 publish=()
 for file in "${todo[@]}"; do
+  if ! checksum="$(jq -er --arg file "$file" '
+    .siblings[] | select(.rfilename == $file) | .lfs.sha256
+    | select(type == "string" and test("^[a-f0-9]{64}$"))
+  ' <<< "$metadata")"; then
+    echo "missing upstream SHA-256 for $file" >&2
+    exit 1
+  fi
   final="$dest/$file"
   part_file="$final.$revision.part"
   mkdir -p "$(dirname "$final")"
   if [ -f "$final" ]; then
-    echo ":: $file (already present)"
+    if ! checksum_matches "$checksum" "$final"; then
+      echo "existing $final differs from revision $revision. Move it aside before retrying." >&2
+      exit 1
+    fi
+    echo ":: $file (verified)"
     continue
   fi
 
@@ -179,6 +218,10 @@ for file in "${todo[@]}"; do
   encoded_file="$(urlencode_path "$file")"
   if ! curl -fL --retry 3 -C - -o "$part_file" "$base_url/$encoded_file"; then
     echo "download failed: $file (partial data kept at $part_file)" >&2
+    exit 1
+  fi
+  if ! checksum_matches "$checksum" "$part_file"; then
+    echo "checksum mismatch for $part_file. Move the partial file aside before retrying." >&2
     exit 1
   fi
   publish+=("$file")

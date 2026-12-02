@@ -165,7 +165,7 @@ prune_broken_desktop_entries() {
 
 prune_old_cache_entries() {
   [ -d "$cache_dir" ] || return 0
-  local entry name protected_name
+  local entry name protected_name recent
   while IFS= read -r -d "" entry; do
     name="${entry##*/}"
     [ -L "$entry" ] && continue
@@ -179,7 +179,10 @@ prune_old_cache_entries() {
     [ "$protected" = true ] && continue
 
     # Keep an entry if anything inside it changed within the window.
-    if [ -z "$(find "$entry" -mtime -"${cache_max_age_days}" -print -quit 2>/dev/null)" ]; then
+    if ! recent="$(find "$entry" -mtime -"${cache_max_age_days}" -print -quit)"; then
+      continue
+    fi
+    if [ -z "$recent" ]; then
       remove_path "$entry"
     fi
   done < <(find "$cache_dir" -mindepth 1 -maxdepth 1 -print0)

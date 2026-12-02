@@ -112,3 +112,17 @@ Exec=true'
   [ -f "$apps/broken.desktop" ]
   [[ "$output" == *"would quarantine:"* ]]
 }
+
+@test "home-cleanup leaves a cache entry alone when find cannot inspect it" {
+  [ "$EUID" -ne 0 ] || skip "requires an unprivileged user"
+  local entry="$HOME/.cache/unreadable-cache"
+  mkdir -p "$entry/child"
+  touch -d '90 days ago' "$entry" "$entry/child"
+  chmod 000 "$entry/child"
+
+  run "$cleanup" --dry-run
+  chmod 700 "$entry/child"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Permission denied"* ]]
+  [[ "$output" != *"would remove: $entry"* ]]
+}

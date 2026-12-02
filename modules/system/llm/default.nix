@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   pkgsUnstable,
   lib,
@@ -32,9 +33,12 @@ let
 
   llmLib = ./assets/llm-common.sh;
 
+  budget = config.instaNix.llm.memoryBudgetGiB;
   # Override detection: llmfit sees only 4 GiB VRAM and misses shared GTT.
   llmfitWrapped = pkgs.writeShellScriptBin "llmfit" ''
-    exec ${pkgsUnstable.llmfit}/bin/llmfit --memory 22G "$@"
+    exec ${pkgsUnstable.llmfit}/bin/llmfit ${
+      lib.optionalString (budget != null) "--memory ${toString budget}G"
+    } "$@"
   '';
 
   llmPackages = [
@@ -42,12 +46,14 @@ let
     llmfitWrapped
     (mkSystemScript {
       name = "llm-pull";
+      vars.vaultDevice = lib.escapeShellArg (config.fileSystems."/mnt/vault".device or "");
       dir = ./assets;
       runtimeInputs = with pkgs; [
         coreutils
         curl
         gnugrep
         gnused
+        util-linux
         jq
       ];
     })
@@ -78,5 +84,6 @@ let
   ];
 in
 {
+  imports = [ ./options.nix ];
   environment.systemPackages = llmPackages;
 }
