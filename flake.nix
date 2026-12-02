@@ -1,5 +1,5 @@
 {
-  description = "NixOS config (multi-host, remote-migrate friendly)";
+  description = "Insta-Nix workstation and recovery profiles";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -36,12 +36,12 @@
         ];
       };
 
-      mkHomeModule = homeOverlay: {
+      mkHomeModule = homeOverlay: { config, ... }: {
         home-manager = {
           useGlobalPkgs = true;
           useUserPackages = true;
           backupFileExtension = "backup";
-          users.will.imports = [ homeOverlay ];
+          users.${config.primaryUser.username}.imports = [ homeOverlay ];
           extraSpecialArgs = {
             inherit inputs;
             inherit pkgsUnstable;
@@ -75,13 +75,17 @@
           homeModule = ./users/will/home.nix;
         };
 
+        laptop-base = mkHost {
+          hostModule = ./hosts/laptop/base.nix;
+        };
+
         minimal = mkHost {
           hostModule = ./hosts/minimal/default.nix;
         };
       };
 
       homeCleanupBin =
-        hostConfigs.laptop.config.home-manager.users.will.home.file.".local/bin/home-cleanup".source;
+        hostConfigs.laptop.config.home-manager.users.${hostConfigs.laptop.config.primaryUser.username}.home.file.".local/bin/home-cleanup".source;
 
       checks = {
         formatting =
@@ -147,6 +151,12 @@
               xargs -0 shellcheck -x -s bash -S warning -e SC1090,SC1091,SC2034,SC2209 < scripts.nul
               shellcheck -x -s bash -S warning -e SC1090,SC1091,SC2034,SC2209 \
                 ${./install.sh} \
+                ${./install/preflight.sh} \
+                ${./install/prepare-release.sh} \
+                ${./install/install-release.sh} \
+                ${./install/data.sh} \
+                ${./install/provision-disk.sh} \
+                ${./scripts/validate-release.sh} \
                 "$homeCleanup"
               touch $out
             '';
@@ -177,7 +187,11 @@
     {
       formatter.x86_64-linux = pkgs.nixfmt;
 
-      packages.x86_64-linux.nixos-install-tools = pkgs.nixos-install-tools;
+      packages.x86_64-linux = {
+        inherit (pkgs) nixos-install-tools;
+        remote-install-storage-test = pkgs.testers.runNixOSTest ./tests/remote-install-storage.nix;
+        remote-install-e2e = pkgs.testers.runNixOSTest ./tests/remote-install-e2e.nix;
+      };
 
       checks.x86_64-linux = checks;
 

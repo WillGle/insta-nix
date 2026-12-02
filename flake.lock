@@ -60,11 +60,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796050079,
-        "narHash": "sha256-bVhuxdUlmSL66SmJlivEaQ7XNCt+xoLrywEL4n5iXC4=",
+        "lastModified": 1796120124,
+        "narHash": "sha256-3ZYgMTJCfmHqt7qvexLauw8T5sWgcRYvgAxdk4Gem+8=",
         "owner": "WillGle",
         "repo": "rofi-hub",
-        "rev": "cc5b545d4ca4e131c35fd656fcccf73868f0372a",
+        "rev": "e0321ba97fd25a442e884ac66a2b0e2d8c94e8fe",
         "type": "github"
       },
       "original": {

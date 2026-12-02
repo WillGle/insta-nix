@@ -1,32 +1,19 @@
 {
   config,
-  inputs,
   pkgs,
   lib,
   ...
 }:
 {
   imports = [
-    ./hardware.nix
+    ./common.nix
+    ./capabilities.nix
+    ./power.nix
     ./packages.nix
-    ../../base/default.nix
-    ../../modules/system/maintenance
-    ../../modules/system/hardware
-    ../../modules/system/hardware/graphics-amd.nix
-    ../../modules/system/llm
-    ../../modules/system/power
-    ../../modules/system/gaming.nix
-    ../../modules/desktop/default.nix
-    ../../modules/system/ssh
-    ../../users/will/default.nix
-    ../../modules/system/development
-    inputs.rofi-hub.nixosModules.default
+    ../../profiles/workstation.nix
   ];
 
-  primaryUser.username = "will";
-
   networking = {
-    hostName = "laptop";
 
     firewall = {
       # ProtonVPN replies use the physical NIC; strict reverse-path filtering
@@ -38,35 +25,10 @@
     };
   };
 
-  fileSystems."/mnt/vault" = {
-    device = "/dev/nvme0n1p1";
-    fsType = "ext4";
-    options = [
-      "defaults"
-      "noatime"
-      "nofail"
-      "x-systemd.device-timeout=5s"
-    ];
-  };
-
-  # Keep the personal image out of the flake/store and readable before login.
-  # Seed once: desktop wallpaper changes must not replace the login wallpaper.
-  system.activationScripts.sddmWallpaper.text = ''
-    if [ ! -e /var/lib/sddm-wallpaper/background.jpg ] &&
-      [ -r /home/${config.primaryUser.username}/.local/share/sddm-wallpaper/background.jpg ]; then
-      install -d -m 0755 /var/lib/sddm-wallpaper
-      install -m 0644 \
-        /home/${config.primaryUser.username}/.local/share/sddm-wallpaper/background.jpg \
-        /var/lib/sddm-wallpaper/background.jpg
-    fi
-  '';
-
   # The machine owner accepts near-root group access for daily administration.
   users.users.${config.primaryUser.username} = {
     shell = pkgs.fish;
     extraGroups = [
-      "networkmanager"
-      "wheel"
       "video"
       "input"
       "seat"
@@ -101,7 +63,7 @@
     udev = {
       extraRules = ''
         # FiiO DAC (JadeAudio JA11 / SNOWSKY Melody) for WebHID access
-        ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0126", MODE="0666", GROUP="users"
+        ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0126", MODE="0660", TAG+="uaccess"
       '';
 
       packages = [
@@ -120,10 +82,4 @@
   nix.settings.max-jobs = lib.mkForce 1;
   boot.tmp.tmpfsSize = lib.mkForce "25%";
 
-  boot.loader = {
-    systemd-boot.enable = true;
-    efi.canTouchEfiVariables = true;
-  };
-
-  system.stateVersion = "25.11";
 }
