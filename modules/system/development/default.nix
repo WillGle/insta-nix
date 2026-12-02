@@ -4,6 +4,8 @@
     ./iac.nix
     ./kubernetes.nix
     ./docker.nix
+    ./toolchain.nix
+    ./compatibility.nix
   ];
 
   programs.wireshark.enable = true;

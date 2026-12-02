@@ -5,9 +5,7 @@
   ...
 }:
 let
-  sddmTheme = pkgs.sddm-astronaut.override {
-    themeConfig.Background = "/var/lib/sddm-wallpaper/background.jpg";
-  };
+  sddmTheme = pkgs.sddm-astronaut;
 
   # Keep fcitx5 core and all addons on the stable package set. The GTK
   # immodule is loaded by the system GTK, and the immodule cache is generated
@@ -27,6 +25,7 @@ in
 {
   imports = [
     ./theme
+    ./capabilities.nix
     ./packages.nix
     ./bluetooth.nix
     ./mime.nix
@@ -164,21 +163,5 @@ in
         export QT_IM_MODULE=fcitx
       '';
     };
-    nix-ld.enable = true;
-    nix-ld.libraries = with pkgs; [
-      stdenv.cc.cc
-      zlib
-      fuse3
-      icu
-      nss
-      openssl
-      curl
-      expat
-      # OpenCode is installed from its upstream binary and reads the clipboard
-      # through libwayland-client at runtime.
-      wayland
-      # X11 fallback for compositors without data-control support.
-      libxcb
-    ];
   };
 }
