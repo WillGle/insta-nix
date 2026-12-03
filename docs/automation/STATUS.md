@@ -1,8 +1,9 @@
 # Insta-Nix automation status
 
-Single source of truth for the lifecycle tasks defined in `goal.md`.
-Update this file after each task. Never record secrets, credentials, private
-keys, full environment dumps, or host-specific identifiers here.
+Single source of truth for lifecycle task evidence. Remaining work is
+consolidated in [`TODO.md`](./TODO.md). Update this file after each task. Never
+record secrets, credentials, private keys, full environment dumps, or
+host-specific identifiers here.
 
 ## Baseline
 
@@ -14,7 +15,7 @@ keys, full environment dumps, or host-specific identifiers here.
 | Branch | `main` |
 | HEAD | `e6043e4d3cf317c0220ab3578ee8b7ebdb705bf5` |
 | HEAD subject | `Harden desktop runtime and expose hardware settings` |
-| Baseline commit in `goal.md` | `e6043e4d3cf317c0220ab3578ee8b7ebdb705bf5` (matches HEAD) |
+| Original goal baseline commit | `e6043e4d3cf317c0220ab3578ee8b7ebdb705bf5` (matches HEAD) |
 | Known-good tag | `stable-2026.12.02` -> `e6043e4d3cf317c0220ab3578ee8b7ebdb705bf5` (matches baseline) |
 | Other tag observed | `v0.3.0` |
 | Working tree at A00 start | `?? goal.md` only; no tracked modifications |
@@ -23,8 +24,8 @@ keys, full environment dumps, or host-specific identifiers here.
 
 ### Historical evidence supplied by the owner
 
-These facts come from `goal.md` and are recorded as provenance, not as a new
-verification run by A00.
+These facts come from the original goal specification and are recorded as
+provenance, not as a new verification run by A00.
 
 - GitHub Actions run
   <https://github.com/WillGle/insta-nix/actions/runs/46841871597> reported four
@@ -34,7 +35,8 @@ verification run by A00.
 
 ### Baseline sources inspected
 
-- `goal.md`, `README.md`, `modules/README.md`, `docs/README.md`
+- The original local goal specification (retired; remaining work is in
+  `docs/automation/TODO.md`), `README.md`, `modules/README.md`, `docs/README.md`
 - `flake.nix`, `.github/workflows/validation.yml`
 - `docs/guides/INSTALL.md`
 - `Makefile`, `scripts/validate.sh`, `scripts/validate-release.sh`

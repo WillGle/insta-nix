@@ -23,9 +23,10 @@ and credentials protect separate units:
 - `restore-drill` `After=insta-nix-backup-check.service`, but does not require
   a just-completed check; it verifies recorded status. No live restore.
 
-C04 `goal.md` proposes monthly restore drills. Existing O04 tier-B policy says
-weekly integrity + quarterly restore drills; choose owner schedule before
-production, without weakening safety. Default here is `monthly`, matching C04.
+The original C04 specification proposed monthly restore drills. Existing O04
+tier-B policy calls for weekly integrity checks plus quarterly restore drills;
+choose the owner-approved schedule before production, without weakening safety.
+The current default here is `monthly`, matching the original C04 proposal.
 
 ## Full vs sampled integrity
 

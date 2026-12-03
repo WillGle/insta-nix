@@ -1,22 +1,35 @@
-# Consolidated remaining work after D04
+# Remaining work after D04
 
 Status: D04 passed disposable-VM acceptance on 2026-12-03 UTC. This is the
-single TODO for the work that remains before the full lifecycle can be treated
-as production-ready. It does not authorize destructive operations, deployment,
-reboot, production enrollment, or secret access.
+single consolidated list of work that remains before the full lifecycle can be
+treated as production-ready. It records required work and acceptance evidence;
+it does not authorize destructive operations, deployment, reboot, production
+enrollment, or secret access.
+
+Resolve owner inputs from the [owner decisions in
+`STATUS.md`](./STATUS.md#owner-decisions). Do not infer missing identities,
+credentials, trust anchors, or policy approvals. Test destructive behavior only
+on disposable virtual disks.
 
 ## 1. D05 - First boot provisioning and staged restore (next eligible task)
 
-- [ ] Add versioned, atomic, retryable first-boot state to the existing
-      profiles using systemd units and the implemented B02/B03/C01/C04
-      interfaces rather than one large activation script.
+- [ ] Add versioned, atomic, retryable first-boot state to the existing profiles
+      using systemd units and the implemented B02/B03/C01/C04 interfaces rather
+      than one large activation script. Use a completion marker per task or
+      manifest and never mark a failed or partial operation done.
 - [ ] Verify the base, enroll secrets, verify the Vault, deploy the approved
-      generation, reconcile approved applications/tools, stage and verify the
-      selected restore, present the owner-reviewed conflict plan, and apply
-      only approved paths with correct ownership.
+      generation (the E02 controller when available, otherwise an owner-approved
+      deployment method), reconcile approved applications/tools in the correct
+      user/system scope, stage and verify the selected restore, validate
+      restored database and file integrity, present the owner-reviewed mapping
+      and conflict plan, apply only approved paths with correct ownership, and
+      run acceptance checks.
 - [ ] Keep the bootstrap OS usable when external services are unavailable. Do
       not overwrite existing files, auto-restore credentials without explicit
       enrollment, or download models without B04 approval.
+- [ ] Use documented service/application restore ordering. Report interactive
+      login, OAuth, and MFA steps as pending owner actions instead of bypassing
+      them.
 - [ ] Cover fresh VM user, repeated boot, failed network followed by retry,
       missing credentials, absent Vault, missing snapshot, destination
       conflict, partial restore, wrong ownership, already-provisioned state,
@@ -27,7 +40,8 @@ reboot, production enrollment, or secret access.
 ## 2. D04 production hardening
 
 - [ ] Run both attachment-order installation E2E scenarios with the actual D03
-      recovery ISO and the actual release-builder output.
+      recovery ISO, the actual release-builder output, and strict
+      controller-to-target SSH/reconnect.
 - [ ] Complete production trust and enrollment: trust anchor, signing key,
       SSH host identity, and approved operator account.
 - [ ] Support the intended separate-controller networking path and document
@@ -36,6 +50,8 @@ reboot, production enrollment, or secret access.
       Vault-sentinel acceptance.
 - [ ] Record evidence from a clean commit so the release report no longer says
       `commit: dirty-or-unavailable`.
+- [ ] Rerun the full release gate and update the D04 acceptance record after
+      these changes.
 
 ## 3. D02 verifier defect
 
@@ -46,40 +62,171 @@ reboot, production enrollment, or secret access.
 
 ## 4. Production operations and publication
 
+- [ ] Resolve the pending owner inputs in `STATUS.md`: O01, O02, O03 (the
+      selected NAS needs an address, identity, and independent recovery
+      credentials), O06, O07, O08, O09, and O10. O04 and O05 are already
+      resolved.
 - [ ] Complete production enrollment for C02-C04 backup, application
       snapshots, retention, integrity checks, and staged restore drills.
+- [ ] Reconcile the C04 restore-drill schedule with the approved O04 tier-B
+      policy (quarterly drills), replacing the older monthly default before
+      production.
 - [ ] Establish hosted CI for the exact promoted revision; historical local
       validation does not prove the current release revision.
-- [ ] Complete D02/D03 production publication and recovery-media enrollment.
+- [ ] Complete D02/D03 production publication and recovery-media enrollment,
+      including a known-good artifact retained outside the laptop.
 
-## 5. Remaining task ledger (dependency order)
+## 5. E01 - Automated dependency update candidates
 
-- [ ] **E01** - Automated dependency update candidates with validation and no
-      automatic merge, deployment, or stable tag.
-- [ ] **E02** - Controlled deployment and rollback with plan/apply/status/
-      rollback semantics, health gates, durable journal, and tested recovery.
-- [ ] **E03** - Drift, retention, and operational monitoring, including
-      known-good generation protection and recovery-artifact retention.
-- [ ] **F01** - Unified read-only-by-default CLI over the implemented
-      interfaces, with consistent plans, explicit apply, and meaningful exit
-      codes.
-- [ ] **F02** - Full virtual lifecycle acceptance, actual recovery ISO and
-      release-builder coverage, physical owner acceptance, and runbooks.
+- [ ] Add a scheduled or manually triggered update workflow, weekly by default,
+      covering `nixpkgs`, `nixpkgs-unstable`, `home-manager`, and `rofi-hub`,
+      including the required follows and compatibility constraints.
+- [ ] Prefer one input per candidate/PR; record old and new revisions, change
+      only the lockfile, skip no-change updates, avoid duplicate or concurrent
+      jobs, and use least-privileged credentials.
+- [ ] Run the A01 validation gate on every candidate and ensure token-created
+      PRs actually trigger it. Do not auto-merge, deploy, or create a stable
+      tag. Provide manual dispatch for urgent security fixes.
+- [ ] Test the dry-run, no-change, failed-update, conflicting-candidate,
+      failed-build, duplicate-PR, and permission paths. Do not create a real PR
+      without owner approval.
 
-## Completion criteria
+## 6. E02 - Controlled deployment and rollback
 
-- [ ] All required validation commands return exit 0 for the exact promoted
-      commit, with no silently skipped required checks.
-- [ ] E2E uses actual release and recovery artifacts where claimed; synthetic
-      fixtures are identified separately.
-- [ ] Owner physical acceptance and production enrollment status are recorded,
-      or explicitly marked NOT RUN.
-- [ ] Evidence is updated in [`STATUS.md`](./STATUS.md) as each item completes.
+- [ ] Add a deployment wrapper with explicit `--plan`, `--apply`, `--status`,
+      and `--rollback` semantics. Consume only an approved immutable release or
+      tag and verified closure; never deploy mutable `main` or a dirty checkout.
+- [ ] Before activation, verify signature/digest, host identity, approved
+      change, known-good generation and GC protection, backup freshness, free
+      space, and the recovery plan. Show the closure diff before applying.
+- [ ] Require approval for activation. For remote deployment, use a rollback
+      watchdog that survives SSH loss with durable state and a bounded timer.
+      Run critical health checks; report optional checks as `UNKNOWN`.
+- [ ] On failure, perform only the preauthorized rollback to the known-good
+      system, verify it, and alert the owner. Never roll back databases, user
+      data, firmware, or snapshots as a side effect.
+- [ ] Test successful deployment, a deliberately broken candidate, failed
+      service/network, SSH disconnect, watchdog expiry, rollback verification,
+      stale backup, corrupt artifact, missing known-good, and concurrent
+      deployment. Confirm the previous boot entry remains usable.
+
+## 7. E03 - Drift, retention, and operational monitoring
+
+- [ ] Extend the A02 doctor and existing maintenance modules to compare the
+      desired stable revision with the active/booted closure and Git state,
+      distinguishing pending reboot from unauthorized drift.
+- [ ] Compare approved Flatpak and external-tool manifests without deleting
+      unmanaged extras. Monitor backup age, storage capacity, failed units, and
+      optionally SMART/power state from a bounded timer without duplicating
+      Waybar polling.
+- [ ] Protect the known-good generation and release artifacts from the existing
+      weekly GC with an explicit approved GC root/retention plan. Do not disable
+      GC globally. Test protection only on fixtures or VMs.
+- [ ] Retain the current and previous known-good theme generation with safe
+      symlink handling and locking. Document `minimal` label mounts as
+      manual-only unless the owner approves a separate provisioning contract,
+      and retire stale docs or the unused Disko entrypoint only after proving no
+      supported callers remain.
+- [ ] Test correct/dirty/pending-reboot states, missing backup, failed unit, app
+      drift, missing/reused generation, GC protection, invalid theme symlink,
+      and offline alerting. Do not automatically correct live state.
+
+## 8. F01 - Unified CLI
+
+- [ ] Add a thin `insta-nix` CLI or packaged shell application over the
+      implemented interfaces. Keep `Makefile`, `install.sh`, release, and
+      backup interfaces usable; do not reimplement Nix, Restic, or Flatpak.
+- [ ] Provide `status`, `doctor`, `inventory`, `check`, `build`, `release`,
+      `install`, `deploy`, `rollback`, `update`, `backup`, `restore`, and `sync`.
+      Plans and reads are the default; `--apply` is explicit; status supports
+      `--json`; invalid options and subprocess failures return meaningful
+      nonzero exits.
+- [ ] Add no unnecessary background daemon or arbitrary shell-command input.
+      Test help, unknown command, missing argument, dispatch, exit propagation,
+      no mutation by default, and mocked privileged actions. Package it on both
+      profiles as appropriate.
+
+## 9. F02 - Full lifecycle acceptance and runbooks
+
+- [ ] Add `tests/lifecycle-e2e.nix`, flake output, CI coverage,
+      `docs/automation/RUNBOOK.md`, and installation, backup, upgrade, and
+      recovery guides. Reuse existing tests, but exercise the actual recovery
+      ISO and release-preparation path where claimed, or separate synthetic and
+      real coverage with explicit evidence. Keep fixture packages and data
+      minimal.
+- [ ] Run the disposable UEFI lifecycle scenario: create a clean OS disk and a
+      separate Vault with sentinel data in both attachment orders; boot the
+      actual recovery ISO; verify authorized SSH and denied unauthorized access.
+- [ ] Build a signed fixture release with the actual release builder and verify
+      it on the target. Tampered release, wrong serial, protected disk, duplicate
+      UUID, and mounted/swap targets must all fail before destructive commands.
+- [ ] Provision, install, reboot, and resume after interruptions without
+      reformatting; verify the base and the Vault sentinel. Deploy a
+      workstation-equivalent fixture, enroll synthetic secrets, reconcile
+      fixture apps/tools, retry a network failure, run toolchain checks and the
+      doctor, and rerun provisioning without duplicates or overwrites.
+- [ ] Back up synthetic user/application data including a SQLite WAL fixture,
+      verify it, restore to staging, and compare. Cover missing/corrupt backup,
+      restore collision, and stale status; prove live data is untouched until
+      an approved restore.
+- [ ] Deploy a deliberately broken candidate, observe the health failure,
+      verify rollback to the known-good generation after reboot, and confirm
+      user data and the Vault sentinel are unchanged.
+- [ ] Export redacted evidence, run all required checks, both locked laptop
+      builds, the existing VM tests, and A01 release validation.
+- [ ] Owner physical acceptance: verify the real disk inventory and
+      root/boot/Vault UUIDs; back up to external storage and restore a sample;
+      boot the approved recovery ISO without formatting; verify SSH identity and
+      reconnect, the toolchain and native apps, suspend/resume, Bluetooth,
+      external monitor hotplug, GPU/VAAPI recording, power profiles, theme
+      switch/rollback, failed units, and the known-good boot entry. A real
+      destructive reinstall is optional and separately approved; otherwise
+      label physical end-to-end install `NOT RUN`.
+- [ ] Write runbooks for normal deployment, failed deployment, blank SSD, lost
+      key, unavailable Vault, failed backup, failed boot, and manual recovery.
+
+## Overall Definition of Done
+
+The project is complete only when every gate below is satisfied. Task-level
+`DONE` labels do not satisfy these overall gates.
+
+- [ ] The stable tag and release manifest resolve to the same validated
+      immutable commit, and the known-good artifact is retained outside the
+      laptop.
+- [ ] Approved host inventory prevents wrong-disk writes independent of
+      enumeration order, and the protected Vault sentinel survives the VM tests.
+- [ ] The recovery ISO boots in a UEFI VM, supports verified SSH, and does not
+      format anything automatically.
+- [ ] The install orchestrator resumes interrupted operations without
+      destructive retries, and a fresh VM boots the expected closure.
+- [ ] The workstation closure builds, and first boot reconciles approved app
+      manifests idempotently; external failures are visible and do not block
+      base boot.
+- [ ] Secrets are recoverable through approved enrollment without plaintext in
+      Git, the Nix store, artifacts, or logs.
+- [ ] Scheduled backup uses external enrolled storage, consistency hooks, and
+      approved retention; integrity and staged restore are tested.
+- [ ] Dependency updates produce validated candidates, not automatic
+      unreviewed switches.
+- [ ] Approved deployment has a tested health gate, known-good retention, and
+      rollback; data-rollback limitations are documented.
+- [ ] The unified CLI exposes read-only status, plans, explicit apply, and
+      meaningful exit codes.
+- [ ] Required CI and VM gates pass for the exact promoted revision with no
+      bypassed tests.
+- [ ] Owner physical acceptance and production enrollment status are recorded;
+      any untested physical reinstall is explicitly identified.
+- [ ] Evidence for every gate is recorded in `STATUS.md` for the exact commit,
+      with no required check silently skipped.
+
+Human checkpoints remain legitimate: trust anchors and credentials, destructive
+approval, release promotion, boot media and power, and external account
+MFA/OAuth. Do not weaken security to claim full automation.
 
 ## References
 
-- [`STATUS.md`](./STATUS.md) - authoritative task ledger and evidence.
+- [`STATUS.md`](./STATUS.md) - authoritative task ledger, owner decisions, and
+  evidence.
 - [`INSTALL-ORCHESTRATION.md`](./INSTALL-ORCHESTRATION.md) - D04 contract and
   acceptance record.
-- `goal.md` - local task specification (intentionally untracked) and overall
-  Definition of Done.
+- [`../README.md`](../README.md) - documentation index.
