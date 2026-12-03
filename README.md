@@ -39,6 +39,16 @@ nix build --no-link --no-write-lock-file \
 `scripts/validate.sh` runs `git diff --check`, `git diff --cached --check`,
 and `nix flake check` (formatting, statix, deadnix, shellcheck).
 
+Read-only health and inventory report:
+
+```bash
+./scripts/doctor.sh
+./scripts/doctor.sh --json
+```
+
+See [`docs/automation/DOCTOR.md`](./docs/automation/DOCTOR.md) for profiles,
+checks, exit codes, and redaction.
+
 Enable the pre-commit hook:
 
 ```bash
@@ -90,6 +100,11 @@ See [`modules/README.md`](./modules/README.md) for the full module table.
 Git flake commands include tracked working-tree changes. `git add` new source
 files before validation. Keep local state and credentials outside the Git
 source.
+
+Run `./scripts/validate-release.sh` before publishing a release. It is the
+single gate for static checks, both laptop closures, both VM tests, and the
+runtime/Restic smoke suite, and it writes `release-validation.json` with
+per-check statuses. Required blocked checks fail the gate.
 
 ## Ownership
 

@@ -16,7 +16,10 @@ let
       efi.canTouchEfiVariables = true;
     };
     environment.systemPackages = [ pkgs.e2fsprogs ];
-    system.extraDependencies = [ ../install/preflight.sh ];
+    system.extraDependencies = [
+      ../install/preflight.sh
+      ../install/inventory.sh
+    ];
   };
 in
 {
@@ -39,7 +42,7 @@ in
         machine.start(allow_reboot=True)
     target = "/dev/disk/by-id/virtio-os-test"
     vault = "/dev/disk/by-id/virtio-vault-test"
-    preflight = "${pkgs.bash}/bin/bash ${../install/preflight.sh}"
+    preflight = "INSTA_NIX_INVENTORY_SCRIPT=${../install/inventory.sh} ${pkgs.bash}/bin/bash ${../install/preflight.sh}"
     devices = []
 
     def reject(machine, command, reason):

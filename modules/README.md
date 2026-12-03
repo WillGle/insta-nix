@@ -49,6 +49,18 @@ Hosts do not import feature Home Manager modules.
 | `modules/desktop/rofi/default.nix` | Home Manager | Rofi base theme/config and general modes | Desktop home |
 | `modules/desktop/lib/network.sh` | Shell library | NetworkManager query helpers | Waybar network info |
 
+## Applications
+
+| Module | Layer | Owns | Used by |
+|---|---|---|---|
+| `modules/applications/flatpak.nix` | NixOS | Typed Flatpak inventory schema, validation, and generated manifest | Reconcile module |
+| `modules/applications/flatpak-reconcile.nix` | NixOS + HM import | Reconciler package, system oneshot service/timer, user service import | `profiles/workstation.nix` |
+| `modules/applications/flatpak-reconcile-home.nix` | Home Manager | User-scope `flatpak-reconcile` oneshot service and timer | Reconcile module |
+| `modules/applications/assets/flatpak-reconcile.sh` | Shell asset | Plan/apply/status reconciliation, remote identity, bounded retry, lock/status | Reconcile module |
+| `modules/applications/developer-tools.nix` | NixOS + HM import | Typed external uv/npm tool schema, validation, generated manifest, reconciler package | `profiles/workstation.nix` |
+| `modules/applications/developer-tools-home.nix` | Home Manager | User-scope `developer-tools-reconcile` oneshot service and timer | Developer-tools module |
+| `modules/applications/assets/developer-tools-reconcile.sh` | Shell asset | Plan/apply/status reconciliation, exact-version installs, scoped runtime, bounded retry, lock/status | Developer-tools module |
+
 ## System
 
 | Module | Layer | Owns | Used by |
@@ -65,7 +77,15 @@ Hosts do not import feature Home Manager modules.
 | `modules/system/maintenance/assets/home-cleanup.sh` | Shell asset | Cache/log/history pruning and broken desktop-entry quarantine | Maintenance HM module |
 | `modules/system/power/default.nix` | NixOS | Power profile and native power policy aggregation | `hosts/laptop` |
 | `modules/system/power/native-power.nix` | NixOS | Native profile scripts, sudo rules, services, assets | Power module |
-| `modules/system/llm/default.nix` | NixOS | Local LLM packages, wrappers, assets | `hosts/laptop` |
+| `modules/system/llm/default.nix` | NixOS | Typed model inventory/manifest, pinned `llm-pull`, local LLM packages, wrappers, assets | `hosts/laptop` |
+| `modules/system/secrets/options.nix` | NixOS | Typed runtime credential metadata, manifest, mode/path/password-hash assertions | Secrets module |
+| `modules/system/secrets/default.nix` | NixOS | `secret-check`/guard tools, `/etc` manifest, password-hash wiring | `profiles/workstation.nix` |
+| `modules/system/secrets/sops.nix` | NixOS | Pinned sops-nix + age mapping, boot-safe guard unit | Secrets module |
+| `modules/system/secrets/assets/secret-check.sh` | Shell asset | Consumer credential presence/metadata check and status | Secrets module |
+| `modules/system/secrets/assets/sops-install-guard.sh` | Shell asset | Boot-safe sops provisioning, metadata-only status | Secrets module |
+| `modules/system/backup/options.nix` | NixOS | Typed backup policy/source allowlist, C01/remote/local assertions, non-secret manifest | Backup module |
+| `modules/system/backup/default.nix` | NixOS | Packaged `insta-nix-data`, disabled-by-default scheduled oneshot, bounded timer/retry/low I/O, restore tools | `profiles/workstation.nix`, `profiles/recovery.nix` |
+| `modules/system/backup/assets/app-snapshot.sh` | Shell asset | C03 safe staged app/SQLite snapshots, required/optional hooks, no source modification, interruption cleanup | Backup module `insta-nix-app-snapshot` |
 | `modules/system/gaming.nix` | NixOS | Steam, gamemode, gaming policy | `hosts/laptop` |
 
 ## Shared helpers

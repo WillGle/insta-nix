@@ -15,26 +15,34 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
-      - run: nix flake check --no-update-lock-file --no-write-lock-file
+      - run: ./scripts/validate.sh
 
-  build:
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        host: [laptop-base, laptop]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
-      - run: nix build --no-link --no-update-lock-file --no-write-lock-file ".#nixosConfigurations.$HOST.config.system.build.toplevel"
-        env:
-          HOST: ${{ matrix.host }}
-
-  disk-safety:
+  release-gate:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
         with:
-          extra_nix_config: system-features = nixos-test benchmark big-parallel kvm
-      - run: nix build --no-link --no-update-lock-file --no-write-lock-file .#remote-install-storage-test .#remote-install-e2e
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+      - name: Verify checkout matches triggering commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Run release gate
+        run: ./scripts/validate-release.sh --results release-validation.json --commit "$GITHUB_SHA"
+      - name: Show release validation results
+        if: always()
+        run: |
+          if [[ -f release-validation.json ]]; then
+            python3 -m json.tool release-validation.json
+          else
+            echo 'release-validation.json was not produced' >&2
+            exit 1
+          fi
+      - name: Upload release validation artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-validation
+          path: release-validation.json
+          if-no-files-found: error
+          retention-days: 14

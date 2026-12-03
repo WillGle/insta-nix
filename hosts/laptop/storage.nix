@@ -1,30 +1,31 @@
 { config, pkgs, ... }:
+let
+  inventory = config.instaNix.inventory;
+in
 {
   fileSystems = {
-
     "/" = {
-      device = "/dev/disk/by-uuid/b5f0913c-4e19-4a52-a106-09a3198567da";
-      fsType = "ext4";
+      device = inventory.rootFs.device;
+      fsType = inventory.rootFs.fsType;
       options = [ "noatime" ];
     };
     "/boot" = {
-      device = "/dev/disk/by-uuid/63BC-338F";
-      fsType = "vfat";
+      device = inventory.esp.device;
+      fsType = inventory.esp.fsType;
       options = [
         "fmask=0077"
         "dmask=0077"
       ];
     };
     "/mnt/vault" = {
-      device = "/dev/disk/by-uuid/4c4083c8-9147-4c51-ab4a-8d374f4d9316";
-      fsType = "ext4";
+      device = inventory.vault.device;
+      fsType = inventory.vault.fsType;
       options = [
         "noatime"
         "nofail"
         "x-systemd.device-timeout=5s"
       ];
     };
-
   };
 
   systemd.services.insta-nix-vault-directories = {

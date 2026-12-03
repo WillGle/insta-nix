@@ -4,9 +4,76 @@ Use this list to reinstall apps **not managed by NixOS/Home Manager**. Flatpak
 is mutable state: `nixos-rebuild switch` installs the Flatpak runtime but does
 not reinstall these apps.
 
+The declarative source of truth is the typed inventory in
+`profiles/workstation.nix`, validated by
+`modules/applications/flatpak.nix`. That module is imported only by the
+workstation profile, so recovery and minimal systems do not inherit the
+desktop app set. The generated manifest is available at
+`/etc/insta-nix/flatpak/manifest.json`. Evaluation and build never install a
+Flatpak; reconciliation is a separate task.
+
+## Reconciliation
+
+`flatpak-reconcile` installs only the refs marked `enable = true` in the
+manifest, one scope at a time. It never uninstalls, never touches app data
+(`~/.var/app`), never runs `--unused`, and never updates an already-installed
+ref.
+
+```bash
+# Report only; never adds remotes or installs anything.
+flatpak-reconcile --plan --user
+sudo flatpak-reconcile --plan --system
+
+# Apply missing approved refs for one scope.
+flatpak-reconcile --apply --user
+sudo flatpak-reconcile --apply --system
+
+# Read the last persisted result.
+flatpak-reconcile --status --user
+sudo flatpak-reconcile --status --system
+```
+
+Rules enforced by the reconciler:
+
+- `--user` or `--system` is required and never inferred. Running `--user` as
+  root is refused; user apps are managed by the owning user.
+- `--plan` lists missing remotes/refs and mismatches without mutating state.
+- A remote that exists with an unexpected URL stops the run before any change.
+- Only refs absent from the installation are installed. Existing unrelated
+  apps and their data are left alone.
+- Network operations use a bounded retry with exponential backoff (3 attempts,
+  5s initial delay, capped at 60s by default) and a per-scope lock prevents
+  concurrent runs.
+
+Reconciliation runs outside activation:
+
+- System scope: `flatpak-reconcile-system.timer` runs
+  `flatpak-reconcile --system --apply` 3 minutes after boot and every 12 hours.
+- User scope: the Home Manager timer `flatpak-reconcile.timer` runs
+  `flatpak-reconcile --user --apply` 2 minutes after the user manager starts
+  and every 12 hours. It has an explicit `HOME` and `XDG_STATE_HOME` and never
+  uses `sudo`.
+
+Both are oneshot units with no `Restart=`, so an offline machine or failed
+network request is recorded in the status file but cannot fail a
+`nixos-rebuild switch`, boot, or graphical login.
+
+Status is per scope:
+
+- System: `/var/lib/insta-nix/flatpak/status.json`
+- User: `$XDG_STATE_HOME/insta-nix/flatpak/status.json`
+
+The JSON includes `result` (`ok`, `planned`, `blocked`, `mismatch`, `failed`,
+or `never-run`), `exit_code`, missing refs/remotes, mismatches, installed refs,
+and errors. Lock and status files are mode `0700`.
+
 - Flatpak is enabled system-wide in `modules/desktop/default.nix`.
 - User apps are installed in **user scope**; Signal uses **system scope**.
-- Versions recorded on **2026-11-11** unless noted; the `stable` branch updates itself.
+  Scope is recorded per entry and is never inferred or changed automatically.
+- Versions recorded on **2026-11-11** unless noted; the `stable` branch updates
+  itself. Versions in the inventory are documentation only, not install pins.
+- Optional KiCad libraries are present but disabled until availability and a
+  compatible branch are verified.
 
 ## Apps
 
@@ -26,6 +93,10 @@ not reinstall these apps.
 | Signal | `org.signal.Signal` | system | 8.34.0 | Separate install |
 
 ## Reinstall
+
+The reconciler above performs steps 1-3 from the manifest. The manual commands
+below remain available for recovery or for adding an app that is not yet in the
+inventory.
 
 ### 1. Add Flathub
 

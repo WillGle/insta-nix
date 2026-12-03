@@ -8,7 +8,7 @@ Run `llama.cpp` Vulkan on the integrated AMD GPU. The tools and 22 GiB GTT
 | Tool | Purpose |
 |---|---|
 | `llmfit` | Browse and find hardware-compatible models (TUI/CLI, `--memory 22G` by default) |
-| `llm-pull` | Download GGUF from HuggingFace; prefers Unsloth UD and links into the `llmfit` cache |
+| `llm-pull` | Plan/apply pinned model manifests; legacy repo mode prefers Unsloth UD and links into the `llmfit` cache |
 | `llm-list` | List installed models, sizes, and the router's current model |
 | `llm-fit` | Check whether a model fits RAM/VRAM at a given context size |
 | Router | `llama-server` at `http://127.0.0.1:8080/v1` |
@@ -16,6 +16,89 @@ Run `llama.cpp` Vulkan on the integrated AMD GPU. The tools and 22 GiB GTT
 
 Models default to `/mnt/vault/lmstudio-models/`; override with
 `LLM_MODELS_DIR`.
+
+## Declarative model inventory
+
+`instaNix.llm.models` is the single source of truth for optional, pinned
+models. The module writes `/etc/insta-nix/llm/models.json` (schema 1) at build
+time. Nothing is downloaded during evaluation, build, activation, or switch.
+The production list stays empty until owner decision O08 approves exact models.
+
+A record identifies an immutable HuggingFace revision, the exact quantization,
+the complete file and shard set, and its destination on the Vault:
+
+```nix
+instaNix.llm.models = [
+  {
+    name = "example-model";
+    repository = "owner/model-GGUF";
+    revision = "<40-character lowercase commit SHA>";
+    quantization = "UD-Q4_K_XL";
+    destination = "/mnt/vault/lmstudio-models/example-model";
+    files = [
+      {
+        path = "model-00001-of-00002.gguf";
+        sha256 = "<64-character lowercase SHA-256>";
+        size = 123456789;
+      }
+      # one entry for every shard; no wildcard or partial set
+    ];
+    enable = true; # defaults to false; true still requires explicit --apply
+  }
+];
+```
+
+Rules enforced by the typed options:
+
+- `repository` must be `owner/name`; `revision` must be a full 40-character
+  lowercase commit SHA, never a branch or tag.
+- `destination` must be an absolute directory below
+  `instaNix.llm.modelRoot` (default `/mnt/vault/lmstudio-models`), and it cannot
+  be the root itself.
+- Each file `path` is relative to the destination and must stay inside it.
+  `sha256` is the expected hash of the complete file and `size` is its exact
+  byte count.
+- Model names, destinations, and file paths must be unique, and every model
+  must list at least one file.
+- Records default to `enable = false`. The downloader skips disabled records
+  and never substitutes another quantization.
+
+### Plan and apply
+
+`llm-pull --plan` is read-only: it reports enabled models, missing files,
+present files, required bytes, and free space. `--apply` is the explicit opt-in
+that downloads and verifies files:
+
+```bash
+llm-pull --plan
+llm-pull --plan --model example-model
+llm-pull --apply --model example-model
+sudo llm-pull --apply                  # only if the Vault paths need root
+```
+
+The manifest path is `/etc/insta-nix/llm/models.json` by default; override it
+with `--manifest PATH`. `--apply` requires the Vault to be mounted at the
+expected device path, verifies that the destination filesystem is really the
+Vault (including symlink and path aliases), and refuses to run when free space
+is insufficient.
+
+Downloads go to `<file>.<revision>.part` with `curl -C -`, so an interrupted
+run resumes. A file is published only after its size and SHA-256 match the
+manifest. The downloader never overwrites a mismatched existing file, never
+removes unmanaged models, and makes a second apply a no-op when everything
+matches. Exit codes are 0 success, 1 metadata/network/checksum failure,
+2 usage/manifest error, 3 Vault blocked, 4 insufficient space, and 5 existing
+file mismatch.
+
+The legacy repository mode remains available for experiments:
+
+```bash
+llm-pull unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF
+llm-pull bartowski/<Model>-GGUF Q4_K_M
+```
+
+Legacy mode keeps its own SHA-256 verification and is not a path for adding
+approved models; use the manifest for anything that must survive a rebuild.
 
 ## Workflow
 

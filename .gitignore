@@ -14,3 +14,7 @@ docs/archive/rocm/
 
 # Personal wallpapers and images belong outside the public repository.
 theme/assets/
+
+# Generated release-gate evidence. It contains no secrets but is build output.
+release-validation.json
+release-smoke.json

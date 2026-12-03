@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Check an unmounted whole disk before making partition changes.
+# Check an unmounted whole disk before making partition changes.  This script
+# itself never mutates a disk.
 set -euo pipefail
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -13,29 +14,28 @@ protected_uuid="${3:-}"
   die 'usage: preflight.sh DISK_BY_ID EXPECTED_SERIAL [PROTECTED_FILESYSTEM_UUID]'
 [[ -z "$protected_uuid" || "$protected_uuid" =~ ^[[:xdigit:]-]+$ ]] ||
   die 'invalid protected filesystem UUID'
-[[ -L "$disk_id" && -b "$disk_id" ]] || die "disk identity unavailable: $disk_id"
-udevadm settle --timeout=10 || die 'udev did not settle'
-disk="$(realpath -e -- "$disk_id")"
-[[ "$(lsblk -dnro TYPE -- "$disk")" == disk ]] || die 'target is not a whole disk'
-[[ "$(lsblk -dno SERIAL -- "$disk" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')" == "$expected_serial" ]] ||
-  die 'disk serial does not match'
-[[ "$(lsblk -dnro RO -- "$disk")" == 0 ]] || die 'disk is read-only'
 
-lsblk -o PATH,TYPE,MODEL,SERIAL,SIZE,FSTYPE,UUID,MOUNTPOINTS -- "$disk"
-mounts="$(lsblk -nr -o MOUNTPOINTS -- "$disk")" || die 'cannot inspect mounts'
-[[ -z "${mounts//[[:space:]]/}" ]] || die 'disk or a descendant is mounted or used as swap'
-uuids="$(lsblk -nr -o UUID -- "$disk")" || die 'cannot inspect filesystem UUIDs'
-if [[ -n "$protected_uuid" ]] && grep -Fixq -- "$protected_uuid" <<< "$uuids"; then
-  die 'target contains the protected filesystem'
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+inventory_script="${INSTA_NIX_INVENTORY_SCRIPT:-$script_dir/inventory.sh}"
+inventory="${INSTA_NIX_INVENTORY:-}"
+if [[ -n "$inventory" ]]; then
+  bash "$inventory_script" verify-sidecar "$inventory"
 fi
-devices="$(lsblk -nr -o MAJ:MIN -- "$disk")" || die 'cannot inspect device mappings'
-[[ -n "$devices" ]] || die 'no device mappings found'
-while IFS= read -r device; do
-  holders="/sys/dev/block/$device/holders"
-  [[ -d "$holders" ]] || die "cannot inspect holders of $device"
-  if compgen -G "$holders/*" >/dev/null; then
-    die "active device mapping depends on $device"
-  fi
-done <<< "$devices"
-[[ "$(realpath -e -- "$disk_id")" == "$disk" ]] || die 'disk mapping changed'
+
+# Read-only inspection output. Safety checks are fail-closed in inventory.sh.
+[[ -L "$disk_id" && -b "$disk_id" ]] || die "disk identity unavailable: $disk_id"
+command -v udevadm >/dev/null 2>&1 || die 'missing utility: udevadm'
+command -v realpath >/dev/null 2>&1 || die 'missing utility: realpath'
+command -v lsblk >/dev/null 2>&1 || die 'missing utility: lsblk'
+udevadm settle --timeout=10 || die 'udev did not settle'
+disk="$(realpath -e -- "$disk_id" 2>/dev/null)" || die 'disk identity unavailable'
+lsblk -o PATH,TYPE,MODEL,SERIAL,SIZE,FSTYPE,UUID,MOUNTPOINTS -- "$disk"
+
+bash "$inventory_script" check-disk "$disk_id" "$expected_serial" "$protected_uuid" "$inventory"
+if [[ -n "$inventory" ]]; then
+  bash "$inventory_script" verify-vault "$inventory" "$disk" "$protected_uuid"
+fi
+if [[ -n "${INSTA_NIX_BUNDLE:-}" ]]; then
+  bash "$inventory_script" check-staging "$inventory" "$INSTA_NIX_BUNDLE" "$disk"
+fi
 printf 'Verified %s (%s)\n' "$disk_id" "$expected_serial"

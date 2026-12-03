@@ -1,12 +1,15 @@
-{ config, ... }:
+{ config, lib, ... }:
 {
   imports = [
     ./hardware.nix
+    ../../modules/system/inventory.nix
     ./storage.nix
     ../../base/default.nix
     ../../modules/system/ssh
     ../../users/will/default.nix
   ];
+
+  instaNix.inventory = import ./inventory.nix { inherit lib; };
 
   primaryUser.username = "will";
   networking.hostName = "laptop";

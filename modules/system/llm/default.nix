@@ -33,6 +33,28 @@ let
 
   llmLib = ./assets/llm-common.sh;
 
+  modelManifest = pkgs.writeText "llm-models.json" (builtins.toJSON config.instaNix.llm.manifest);
+
+  llmPull = mkSystemScript {
+    name = "llm-pull";
+    vars = {
+      vaultDevice = lib.escapeShellArg (config.fileSystems."/mnt/vault".device or "");
+      defaultManifestPath = lib.escapeShellArg config.instaNix.llm.manifestPath;
+      defaultModelRoot = lib.escapeShellArg config.instaNix.llm.modelRoot;
+    };
+    dir = ./assets;
+    runtimeInputs = with pkgs; [
+      coreutils
+      curl
+      findutils
+      gawk
+      gnugrep
+      gnused
+      util-linux
+      jq
+    ];
+  };
+
   budget = config.instaNix.llm.memoryBudgetGiB;
   # Override detection: llmfit sees only 4 GiB VRAM and misses shared GTT.
   llmfitWrapped = pkgs.writeShellScriptBin "llmfit" ''
@@ -44,19 +66,7 @@ let
   llmPackages = [
     llamaCppWrapped
     llmfitWrapped
-    (mkSystemScript {
-      name = "llm-pull";
-      vars.vaultDevice = lib.escapeShellArg (config.fileSystems."/mnt/vault".device or "");
-      dir = ./assets;
-      runtimeInputs = with pkgs; [
-        coreutils
-        curl
-        gnugrep
-        gnused
-        util-linux
-        jq
-      ];
-    })
+    llmPull
     (mkSystemScript {
       name = "llm-fit";
       dir = ./assets;
@@ -85,5 +95,9 @@ let
 in
 {
   imports = [ ./options.nix ];
-  environment.systemPackages = llmPackages;
+  config = {
+    instaNix.llm.pullPackage = llmPull;
+    environment.etc."insta-nix/llm/models.json".source = modelManifest;
+    environment.systemPackages = llmPackages;
+  };
 }

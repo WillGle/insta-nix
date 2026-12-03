@@ -2,19 +2,171 @@
 # Download GGUFs from HuggingFace, preferring Unsloth UD quants.
 # Supports sharded models stored as plain files.
 #
-# Usage: llm-pull [--dry-run] <hf-repo> [quant-substring=UD-Q4_K_XL]
+# Repo mode (legacy):
+#   llm-pull [--dry-run] <hf-repo> [quant-substring=UD-Q4_K_XL]
 #   llm-pull unsloth/gemma-3-12b-it-GGUF
 #   llm-pull bartowski/Qwen2.5-Coder-14B-Instruct-GGUF Q4_K_M
+#
+# Manifest mode:
+#   llm-pull --plan  [--manifest PATH] [--model NAME]
+#   llm-pull --apply [--manifest PATH] [--model NAME]
+#
+# Manifest mode downloads only pinned, enabled model records. It never falls
+# back to another quantization, never overwrites a mismatched file, and never
+# removes existing models.
 set -euo pipefail
 export PATH="/run/current-system/sw/bin:${PATH:-}"
 
+DEFAULT_MANIFEST_PATH=@defaultManifestPath@
+DEFAULT_MODEL_ROOT=@defaultModelRoot@
+VAULT_DEVICE=@vaultDevice@
+VAULT_MOUNTPOINT="${LLM_PULL_VAULT_MOUNTPOINT:-/mnt/vault}"
+if [ "${LLM_PULL_VAULT_DEVICE+x}" = x ]; then
+  VAULT_DEVICE="$LLM_PULL_VAULT_DEVICE"
+fi
+CURL="${LLM_PULL_CURL:-curl}"
+DF="${LLM_PULL_DF:-df}"
+LSBLK="${LLM_PULL_LSBLK:-lsblk}"
+FINDMNT="${LLM_PULL_FINDMNT:-findmnt}"
+
+# Manifest preflight state. These are assigned by validate_manifest_model and
+# consumed by manifest mode.
+M_NAME=""
+M_REPO=""
+M_REVISION=""
+M_QUANT=""
+M_DEST=""
+M_ENABLE=""
+M_FILES_JSON=""
+M_CANONICAL_DEST=""
+metadata=""
+
+declare -A model_files=()
+declare -A model_repo=()
+declare -A model_revision=()
+declare -A model_quant=()
+declare -A model_destination=()
+declare -A model_declared_dest=()
+declare -A model_required=()
+declare -A model_total=()
+declare -A model_present=()
+declare -A model_missing=()
+declare -A model_partial=()
+declare -A model_mismatched=()
+declare -A device_required=()
+declare -A device_probe=()
+
 usage() {
-  echo "usage: llm-pull [--dry-run] <hf-repo> [quant-substring=UD-Q4_K_XL]" >&2
+  cat >&2 <<'EOF'
+usage:
+  llm-pull [--dry-run] <hf-repo> [quant-substring=UD-Q4_K_XL]
+  llm-pull --plan  [--manifest PATH] [--model NAME]
+  llm-pull --apply [--manifest PATH] [--model NAME]
+EOF
+}
+
+err() {
+  printf '%s\n' "$*" >&2
+}
+
+fail() {
+  local code="$1"
+  shift
+  err "$*"
+  exit "$code"
 }
 
 safe_relative_path() {
   local path="$1"
   [[ -n "$path" && "$path" != /* && "$path" != ".." && "$path" != ../* && "$path" != */../* && "$path" != */.. ]]
+}
+
+is_safe_manifest_path() {
+  local path="$1"
+  local part
+  local -a parts=()
+
+  safe_relative_path "$path" || return 1
+  [[ "$path" != *"//"* && "$path" != */ ]] || return 1
+  IFS='/' read -r -a parts <<<"$path"
+  for part in "${parts[@]}"; do
+    [ -n "$part" ] && [ "$part" != "." ] && [ "$part" != ".." ] || return 1
+  done
+}
+
+urlencode_path() {
+  jq -rn --arg path "$1" '$path | split("/") | map(@uri) | join("/")'
+}
+
+canonical_path() {
+  realpath -m -- "$1"
+}
+
+nearest_existing_parent() {
+  local probe="$1"
+  while [ ! -e "$probe" ] && [ "$probe" != "/" ]; do
+    probe="$(dirname -- "$probe")"
+  done
+  printf '%s\n' "$probe"
+}
+
+available_bytes() {
+  local probe="$1"
+  local output
+  local value
+
+  if ! output="$("$DF" -P -B1 -- "$probe" 2>/dev/null)"; then
+    return 1
+  fi
+  value="$(awk 'NR == 2 { print $4 }' <<<"$output")"
+  [[ "$value" =~ ^[0-9]+$ ]] || return 1
+  printf '%s\n' "$value"
+}
+
+checksum_matches() {
+  local expected="$1"
+  local file="$2"
+  local sum
+
+  sum="$(sha256sum < "$file")" || return 1
+  [[ "${sum%% *}" == "$expected" ]]
+}
+
+# Verify that a destination is on the configured Vault device. Paths outside
+# the Vault mountpoint are allowed for explicitly configured model roots.
+# A declared Vault path that canonicalizes outside the mountpoint is an alias
+# escape and is refused.
+check_vault_for() {
+  local declared="$1"
+  local canonical="$2"
+  local needs_vault=0
+  local expected=""
+  local actual=""
+
+  case "$declared" in
+    "$VAULT_MOUNTPOINT" | "$VAULT_MOUNTPOINT"/*) needs_vault=1 ;;
+  esac
+  case "$canonical" in
+    "$VAULT_MOUNTPOINT" | "$VAULT_MOUNTPOINT"/*) needs_vault=1 ;;
+  esac
+  if [ "$needs_vault" -eq 0 ]; then
+    return 0
+  fi
+  case "$canonical" in
+    "$VAULT_MOUNTPOINT"/*) ;;
+    *)
+      err "Vault path resolves outside $VAULT_MOUNTPOINT: $declared -> $canonical"
+      return 3
+      ;;
+  esac
+  if [[ -n "$VAULT_DEVICE" && -b "$VAULT_DEVICE" ]] \
+    && expected="$("$LSBLK" -dnro MAJ:MIN -- "$VAULT_DEVICE" 2>/dev/null)" \
+    && actual="$("$FINDMNT" -nro MAJ:MIN --mountpoint "$VAULT_MOUNTPOINT" 2>/dev/null)" \
+    && [[ -n "$expected" && "$actual" == "$expected" ]]; then
+    return 0
+  fi
+  err "Vault is not mounted from the configured device"
+  return 3
 }
 
 select_first_match() {
@@ -31,229 +183,798 @@ select_first_match() {
   return 1
 }
 
-urlencode_path() {
-  jq -rn --arg path "$1" '$path | split("/") | map(@uri) | join("/")'
+legacy_mode() {
+  local repo="$1"
+  local quant="$2"
+  local dest_root
+  local declared_dest
+  local canonical_dest
+  local api_url
+  local revision
+  local base_url
+  local gguf_list
+  local file
+  local pick=""
+  local fallback_quant
+  local todo=()
+  local dest
+  local first
+  local suffix=""
+  local checksum
+  local final
+  local part_file
+  local encoded_file
+  local publish=()
+  local llmfit_cache
+  local cache_link
+  local index
+  local total_text
+  local total
+  local part
+  local stem
+
+  dest_root="${LLM_MODELS_DIR:-$DEFAULT_MODEL_ROOT}"
+  declared_dest="$dest_root/$repo"
+  canonical_dest="$(canonical_path "$declared_dest")" || {
+    err "cannot canonicalize destination: $declared_dest"
+    exit 2
+  }
+  if [[ "$DRY" != 1 ]]; then
+    if ! check_vault_for "$declared_dest" "$canonical_dest"; then
+      exit 1
+    fi
+  fi
+
+  api_url="https://huggingface.co/api/models/$repo?blobs=true"
+  if ! metadata="$("$CURL" -fsSL "$api_url")"; then
+    err "failed to read HuggingFace metadata for '$repo'"
+    exit 1
+  fi
+  if ! jq -e '.siblings | type == "array"' >/dev/null <<<"$metadata"; then
+    err "invalid HuggingFace metadata for '$repo'"
+    exit 1
+  fi
+  if ! revision="$(jq -er '.sha | select(type == "string" and test("^[A-Fa-f0-9]{40}$"))' <<<"$metadata")"; then
+    err "invalid HuggingFace revision for '$repo'"
+    exit 1
+  fi
+  base_url="https://huggingface.co/$repo/resolve/$revision"
+  if ! gguf_list="$(jq -r '.siblings[]?.rfilename | select(type == "string" and endswith(".gguf"))' <<<"$metadata")"; then
+    err "invalid HuggingFace metadata for '$repo'"
+    exit 1
+  fi
+  files=()
+  if [ -n "$gguf_list" ]; then
+    mapfile -t files <<<"$gguf_list"
+  fi
+  if [ "${#files[@]}" -eq 0 ]; then
+    err "no .gguf in repo '$repo' (check huggingface.co/$repo)"
+    exit 1
+  fi
+  for file in "${files[@]}"; do
+    if ! safe_relative_path "$file"; then
+      err "unsafe GGUF path in HuggingFace metadata: $file"
+      exit 1
+    fi
+  done
+
+  if select_first_match "$quant"; then
+    pick="$SELECTED_FILE"
+  else
+    err "quant '$quant' not found. Available quants in $repo:"
+    printf '%s\n' "${files[@]}" | awk 'tolower($0) !~ /mmproj/' | sed -E 's/.*-(UD-)?(I?Q[0-9][^.]*|BF16|F16).*/   \1\2/' | sort -u >&2
+    for fallback_quant in UD-Q4_K_XL Q4_K_M UD-Q4_K_M Q4_0; do
+      if select_first_match "$fallback_quant"; then
+        pick="$SELECTED_FILE"
+        err "-> falling back to: $pick"
+        break
+      fi
+    done
+    if [ -z "$pick" ]; then
+      err "pick one explicitly: llm-pull $repo <quant>"
+      exit 1
+    fi
+  fi
+
+  if [[ "$pick" =~ ^(.*)-([0-9]{5})-of-([0-9]{5})\.gguf$ ]]; then
+    stem="${BASH_REMATCH[1]}"
+    total_text="${BASH_REMATCH[3]}"
+    total=$((10#$total_text))
+    declare -a shards=()
+
+    if [ "$total" -lt 1 ]; then
+      err "invalid shard count in filename: $pick"
+      exit 1
+    fi
+    for file in "${files[@]}"; do
+      if [[ "$file" =~ ^(.*)-([0-9]{5})-of-([0-9]{5})\.gguf$ ]] \
+        && [ "${BASH_REMATCH[1]}" = "$stem" ] \
+        && [ "${BASH_REMATCH[3]}" = "$total_text" ]; then
+        part=$((10#${BASH_REMATCH[2]}))
+        if [ "$part" -lt 1 ] || [ "$part" -gt "$total" ] || [ -n "${shards[part]:-}" ]; then
+          err "invalid or duplicate shard in metadata: $file"
+          exit 1
+        fi
+        shards[part]="$file"
+      fi
+    done
+    for ((part = 1; part <= total; part++)); do
+      if [ -z "${shards[part]:-}" ]; then
+        printf 'missing shard %05d-of-%05d for %s\n' "$part" "$total" "$stem" >&2
+        exit 1
+      fi
+      todo+=("${shards[part]}")
+    done
+    echo "sharded model: ${#todo[@]} parts"
+  else
+    todo=("$pick")
+  fi
+
+  dest="$dest_root/$repo"
+  first="${todo[0]}"
+  [ "${#todo[@]}" -gt 1 ] && suffix=" (+shards)"
+  echo "repo:  $repo"
+  echo "quant: $quant  ->  $first$suffix"
+  echo "dest:  $dest/"
+  if [ "$DRY" = 1 ]; then
+    echo "(dry-run) would download:"
+    for file in "${todo[@]}"; do
+      printf '   %s/%s\n' "$base_url" "$(urlencode_path "$file")"
+    done
+    exit 0
+  fi
+
+  if ! check_vault_for "$declared_dest" "$canonical_dest"; then
+    exit 1
+  fi
+  mkdir -p "$dest"
+  exec 9>"$dest/.llm-pull.lock"
+  flock 9
+  if ! check_vault_for "$declared_dest" "$canonical_dest"; then
+    exit 1
+  fi
+
+  for file in "${todo[@]}"; do
+    if ! checksum="$(jq -er --arg file "$file" '
+      .siblings[] | select(.rfilename == $file) | .lfs.sha256
+      | select(type == "string" and test("^[a-f0-9]{64}$"))
+    ' <<<"$metadata")"; then
+      err "missing upstream SHA-256 for $file"
+      exit 1
+    fi
+    final="$dest/$file"
+    part_file="$final.$revision.part"
+    mkdir -p "$(dirname "$final")"
+    if [ -f "$final" ]; then
+      if ! checksum_matches "$checksum" "$final"; then
+        err "existing $final differs from revision $revision. Move it aside before retrying."
+        exit 1
+      fi
+      echo ":: $file (verified)"
+      continue
+    fi
+
+    echo ":: $file"
+    encoded_file="$(urlencode_path "$file")"
+    if ! "$CURL" -fL --retry 3 -C - -o "$part_file" "$base_url/$encoded_file"; then
+      err "download failed: $file (partial data kept at $part_file)"
+      exit 1
+    fi
+    if ! checksum_matches "$checksum" "$part_file"; then
+      err "checksum mismatch for $part_file. Move the partial file aside before retrying."
+      exit 1
+    fi
+    publish+=("$file")
+  done
+
+  for file in "${publish[@]}"; do
+    if [ ! -f "$dest/$file.$revision.part" ]; then
+      err "missing completed download: $file"
+      exit 1
+    fi
+  done
+  for ((index = ${#publish[@]} - 1; index >= 0; index--)); do
+    file="${publish[index]}"
+    mv -- "$dest/$file.$revision.part" "$dest/$file"
+  done
+
+  # Link into llmfit's flat cache because it does not search nested directories.
+  llmfit_cache="${LLMFIT_CACHE:-$HOME/.cache/llmfit/models}"
+  mkdir -p "$llmfit_cache"
+  for file in "${todo[@]}"; do
+    case "$(basename "$file")" in mmproj*) continue ;; esac
+    cache_link="$llmfit_cache/$(basename "$file")"
+    if [ -e "$cache_link" ] || [ -L "$cache_link" ]; then
+      if [ "$(readlink -f -- "$cache_link" 2>/dev/null || true)" != "$(readlink -f -- "$dest/$file")" ]; then
+        err "llmfit cache name already belongs to another model: $cache_link"
+      fi
+      continue
+    fi
+    ln -s "$dest/$file" "$cache_link"
+  done
+
+  echo
+  echo "done -> $dest/$first"
+  echo "next:"
+  echo "   llm-fit \"$dest/$first\" 8192     # (optional) check it fits a context"
 }
 
+validate_shard_set() {
+  local files_json="$1"
+  local model_name="$2"
+  local path
+  local stem
+  local part
+  local total
+  local key
+  local shard_key
+  local -a paths=()
+  local -A shard_total=()
+  local -A shard_seen=()
+
+  while IFS= read -r path; do
+    [ -n "$path" ] && paths+=("$path")
+  done < <(jq -r '.[].path' <<<"$files_json")
+
+  for path in "${paths[@]}"; do
+    if [[ "$path" =~ ^(.*)-([0-9]{5})-of-([0-9]{5})\.gguf$ ]]; then
+      stem="${BASH_REMATCH[1]}"
+      part=$((10#${BASH_REMATCH[2]}))
+      total=$((10#${BASH_REMATCH[3]}))
+      if [ "$total" -lt 1 ] || [ "$part" -lt 1 ] || [ "$part" -gt "$total" ]; then
+        fail 2 "invalid shard numbering in model '$model_name': $path"
+      fi
+      key="${stem}|${total}"
+      if [ -n "${shard_seen[$key|$part]:-}" ]; then
+        fail 2 "duplicate shard in model '$model_name': $path"
+      fi
+      shard_total["$key"]="$total"
+      shard_seen["$key|$part"]=1
+    fi
+  done
+
+  if [ "${#shard_total[@]}" -gt 0 ]; then
+    for shard_key in "${!shard_total[@]}"; do
+      total="${shard_total[$shard_key]}"
+      for ((part = 1; part <= total; part++)); do
+        if [ -z "${shard_seen[$shard_key|$part]:-}" ]; then
+          fail 2 "missing shard $part-of-$total in model '$model_name'"
+        fi
+      done
+    done
+  fi
+}
+
+validate_manifest_model() {
+  local model_json="$1"
+  local canonical_root="$2"
+  local file_json
+  local file_path
+  local file_sha
+  local file_size
+  local duplicate_paths
+
+  M_NAME="$(jq -r '.name // empty' <<<"$model_json")"
+  M_REPO="$(jq -r '.repository // empty' <<<"$model_json")"
+  M_REVISION="$(jq -r '.revision // empty' <<<"$model_json")"
+  M_QUANT="$(jq -r '.quantization // empty' <<<"$model_json")"
+  M_DEST="$(jq -r '.destination // empty' <<<"$model_json")"
+  M_ENABLE="$(jq -r '.enable // false' <<<"$model_json")"
+
+  [[ "$M_NAME" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || fail 2 "invalid model name: '$M_NAME'"
+  [[ "$M_REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || fail 2 "invalid repository in model '$M_NAME': '$M_REPO'"
+  [[ "$M_REVISION" =~ ^[a-f0-9]{40}$ ]] || fail 2 "model '$M_NAME' must pin a lowercase 40-character revision"
+  [[ "$M_QUANT" =~ ^[A-Za-z0-9._+-]+$ ]] || fail 2 "invalid quantization in model '$M_NAME': '$M_QUANT'"
+  [ "$M_ENABLE" = true ] || [ "$M_ENABLE" = false ] || fail 2 "model '$M_NAME' must set enable to true or false"
+  [[ "$M_DEST" == /* && "$M_DEST" != "/" ]] || fail 2 "model '$M_NAME' must use an absolute destination"
+
+  if ! jq -e '.files | type == "array" and length > 0' <<<"$model_json" >/dev/null; then
+    fail 2 "model '$M_NAME' must list at least one file"
+  fi
+  M_FILES_JSON="$(jq -c '.files' <<<"$model_json")"
+  duplicate_paths="$(jq -r '[.files[].path] | group_by(.)[] | select(length > 1) | .[0]' <<<"$model_json")"
+  [ -z "$duplicate_paths" ] || fail 2 "duplicate file path in model '$M_NAME': $duplicate_paths"
+
+  while IFS= read -r file_json; do
+    file_path="$(jq -r '.path // empty' <<<"$file_json")"
+    file_sha="$(jq -r '.sha256 // empty' <<<"$file_json")"
+    file_size="$(jq -r '.size // empty' <<<"$file_json")"
+    is_safe_manifest_path "$file_path" || fail 2 "unsafe file path in model '$M_NAME': '$file_path'"
+    [[ "$file_sha" =~ ^[a-f0-9]{64}$ ]] || fail 2 "invalid SHA-256 in model '$M_NAME': '$file_sha'"
+    [[ "$file_size" =~ ^[1-9][0-9]*$ ]] || fail 2 "invalid size in model '$M_NAME': '$file_size'"
+  done < <(jq -c '.files[]' <<<"$model_json")
+
+  validate_shard_set "$M_FILES_JSON" "$M_NAME"
+
+  M_CANONICAL_DEST="$(canonical_path "$M_DEST")" || fail 2 "cannot canonicalize destination in model '$M_NAME': $M_DEST"
+  case "$M_CANONICAL_DEST" in
+    "$canonical_root"/*) ;;
+    *) fail 2 "destination escapes model root in model '$M_NAME': $M_DEST -> $M_CANONICAL_DEST" ;;
+  esac
+  [ "$M_CANONICAL_DEST" != "$canonical_root" ] || fail 2 "destination must not be the model root in model '$M_NAME'"
+}
+
+fetch_model_metadata() {
+  local repo="$1"
+  local revision="$2"
+  local url
+  local upstream_revision
+
+  url="https://huggingface.co/api/models/$repo/revision/$revision?blobs=true"
+  if ! metadata="$("$CURL" -fsSL "$url")"; then
+    fail 1 "failed to read HuggingFace metadata for '$repo' at revision $revision"
+  fi
+  if ! jq -e '.siblings | type == "array"' >/dev/null <<<"$metadata"; then
+    fail 1 "invalid HuggingFace metadata for '$repo'"
+  fi
+  if ! upstream_revision="$(jq -er '.sha | select(type == "string" and test("^[A-Fa-f0-9]{40}$"))' <<<"$metadata")"; then
+    fail 1 "invalid HuggingFace revision for '$repo'"
+  fi
+  if [ "${upstream_revision,,}" != "$revision" ]; then
+    fail 1 "pinned revision $revision does not match upstream $upstream_revision for '$repo'"
+  fi
+}
+
+verify_upstream_file() {
+  local path="$1"
+  local sha="$2"
+  local size="$3"
+  local upstream_sha
+  local upstream_size
+
+  if ! jq -e --arg f "$path" 'any(.siblings[]?; .rfilename == $f)' >/dev/null <<<"$metadata"; then
+    fail 1 "artifact missing from pinned revision: $path"
+  fi
+  if ! upstream_sha="$(jq -er --arg f "$path" '.siblings[] | select(.rfilename == $f) | .lfs.sha256 | select(type == "string" and test("^[a-f0-9]{64}$"))' <<<"$metadata")"; then
+    fail 1 "no upstream SHA-256 for $path"
+  fi
+  if [ "$upstream_sha" != "$sha" ]; then
+    fail 1 "upstream SHA-256 for $path does not match the manifest"
+  fi
+  upstream_size="$(jq -r --arg f "$path" '.siblings[] | select(.rfilename == $f) | (.lfs.size // .size // empty)' <<<"$metadata")"
+  if [ -n "$upstream_size" ] && [ "$upstream_size" != "$size" ]; then
+    fail 1 "upstream size for $path does not match the manifest"
+  fi
+}
+
+print_model_plan() {
+  local name="$1"
+  local line
+
+  printf 'model: %s\n' "$name"
+  printf '  repo: %s@%s\n' "${model_repo[$name]}" "${model_revision[$name]}"
+  printf '  quant: %s\n' "${model_quant[$name]}"
+  printf '  destination: %s\n' "${model_destination[$name]}"
+  printf '  files: %s, total: %s bytes, present: %s bytes, required: %s bytes\n' \
+    "$(jq -r 'length' <<<"${model_files[$name]}")" \
+    "${model_total[$name]}" "${model_present[$name]}" "${model_required[$name]}"
+  if [ -n "${model_missing[$name]:-}" ]; then
+    printf '  missing:\n'
+    while IFS= read -r line; do
+      printf '    %s\n' "$line"
+    done <<<"${model_missing[$name]}"
+  fi
+  if [ -n "${model_partial[$name]:-}" ]; then
+    printf '  partial:\n'
+    while IFS= read -r line; do
+      printf '    %s\n' "$line"
+    done <<<"${model_partial[$name]}"
+  fi
+  if [ -n "${model_mismatched[$name]:-}" ]; then
+    printf '  mismatched:\n'
+    while IFS= read -r line; do
+      printf '    %s\n' "$line"
+    done <<<"${model_mismatched[$name]}"
+  fi
+}
+
+apply_model() {
+  local name="$1"
+  local dest="${model_destination[$name]}"
+  local declared="${model_declared_dest[$name]}"
+  local revision="${model_revision[$name]}"
+  local files_json="${model_files[$name]}"
+  local base_url="https://huggingface.co/${model_repo[$name]}/resolve/$revision"
+  local file_json
+  local file_path
+  local file_sha
+  local file_size
+  local final
+  local part_file
+  local part_size
+  local encoded
+  local publish=()
+  local index
+  local file
+  local cache
+  local link
+
+  printf 'applying model: %s\n' "$name"
+  printf '  repo: %s@%s\n' "${model_repo[$name]}" "$revision"
+  printf '  destination: %s\n' "$dest"
+  if ! check_vault_for "$declared" "$dest"; then
+    exit 3
+  fi
+  if ! mkdir -p -- "$dest"; then
+    fail 1 "cannot create destination: $dest"
+  fi
+  exec 9>"$dest/.llm-pull.lock"
+  if ! flock 9; then
+    exec 9>&-
+    fail 1 "cannot lock destination: $dest"
+  fi
+  if ! check_vault_for "$declared" "$dest"; then
+    exec 9>&-
+    exit 3
+  fi
+
+  while IFS= read -r file_json; do
+    file_path="$(jq -r '.path' <<<"$file_json")"
+    file_sha="$(jq -r '.sha256' <<<"$file_json")"
+    file_size="$(jq -r '.size' <<<"$file_json")"
+    final="$dest/$file_path"
+    part_file="$final.$revision.part"
+    if [ -f "$final" ]; then
+      if ! checksum_matches "$file_sha" "$final"; then
+        exec 9>&-
+        fail 5 "existing $final differs from revision $revision. Move it aside before retrying."
+      fi
+      printf ':: %s (verified)\n' "$file_path"
+      continue
+    fi
+    if [ -f "$part_file" ]; then
+      part_size="$(stat -c %s -- "$part_file")" || {
+        exec 9>&-
+        fail 1 "cannot read size of partial file: $part_file"
+      }
+      if [ "$part_size" -eq "$file_size" ] && checksum_matches "$file_sha" "$part_file"; then
+        printf ':: %s (verified partial)\n' "$file_path"
+        publish+=("$file_path")
+        continue
+      fi
+      if [ "$part_size" -ge "$file_size" ]; then
+        exec 9>&-
+        fail 1 "partial file $part_file does not match revision $revision. Remove it before retrying."
+      fi
+    fi
+    if ! mkdir -p -- "$(dirname -- "$final")"; then
+      exec 9>&-
+      fail 1 "cannot create directory for $final"
+    fi
+    printf ':: %s\n' "$file_path"
+    encoded="$(urlencode_path "$file_path")"
+    if ! "$CURL" -fL --retry 3 -C - -o "$part_file" "$base_url/$encoded"; then
+      exec 9>&-
+      fail 1 "download failed: $file_path (partial data kept at $part_file)"
+    fi
+    if ! checksum_matches "$file_sha" "$part_file"; then
+      exec 9>&-
+      fail 1 "checksum mismatch for $part_file. Move the partial file aside before retrying."
+    fi
+    publish+=("$file_path")
+  done < <(jq -c '.[]' <<<"$files_json")
+
+  for index in "${!publish[@]}"; do
+    file="${publish[$index]}"
+    if [ ! -f "$dest/$file.$revision.part" ]; then
+      exec 9>&-
+      fail 1 "missing completed download: $file"
+    fi
+  done
+  for ((index = ${#publish[@]} - 1; index >= 0; index--)); do
+    file="${publish[$index]}"
+    if ! mv -- "$dest/$file.$revision.part" "$dest/$file"; then
+      exec 9>&-
+      fail 1 "cannot publish $file"
+    fi
+  done
+
+  cache="${LLMFIT_CACHE:-$HOME/.cache/llmfit/models}"
+  if ! mkdir -p -- "$cache"; then
+    exec 9>&-
+    fail 1 "cannot create llmfit cache: $cache"
+  fi
+  while IFS= read -r file_json; do
+    file_path="$(jq -r '.path' <<<"$file_json")"
+    case "$(basename -- "$file_path")" in mmproj*) continue ;; esac
+    link="$cache/$(basename -- "$file_path")"
+    if [ -e "$link" ] || [ -L "$link" ]; then
+      if [ "$(readlink -f -- "$link" 2>/dev/null || true)" != "$(readlink -f -- "$dest/$file_path")" ]; then
+        err "llmfit cache name already belongs to another model: $link"
+      fi
+      continue
+    fi
+    if ! ln -s "$dest/$file_path" "$link"; then
+      exec 9>&-
+      fail 1 "cannot link $file_path into the llmfit cache"
+    fi
+  done < <(jq -c '.[]' <<<"$files_json")
+
+  exec 9>&-
+  printf 'done -> %s\n' "$dest"
+}
+
+manifest_mode() {
+  local mode="$1"
+  local manifest_root
+  local canonical_root
+  local model_json
+  local name
+  local dev
+  local free
+  local probe
+  local file_json
+  local file_path
+  local file_sha
+  local file_size
+  local final
+  local part_file
+  local actual
+  local part_size
+  local remaining
+  local model_total_bytes
+  local model_present_bytes
+  local model_required_bytes
+  local filter_found=0
+  local filter_enabled=false
+  local insufficient=0
+  local -a selected_names=()
+  local -a missing_files=()
+  local -a partial_files=()
+  local -a mismatched_files=()
+  local -A seen_names=()
+  local -A seen_destinations=()
+
+  [ -r "$MANIFEST_PATH" ] || fail 2 "cannot read manifest: $MANIFEST_PATH"
+  if ! jq -e '.schema == 1 and (.modelRoot | type == "string" and startswith("/")) and (.models | type == "array")' "$MANIFEST_PATH" >/dev/null; then
+    fail 2 "invalid manifest: expected schema 1 with an absolute modelRoot and models[]"
+  fi
+  manifest_root="$(jq -r '.modelRoot' "$MANIFEST_PATH")"
+  canonical_root="$(canonical_path "$manifest_root")" || fail 2 "cannot canonicalize modelRoot: $manifest_root"
+  [ "$canonical_root" != "/" ] || fail 2 "modelRoot must not be the filesystem root"
+
+  while IFS= read -r model_json; do
+    validate_manifest_model "$model_json" "$canonical_root"
+    if [ -n "${seen_names[$M_NAME]:-}" ]; then
+      fail 2 "duplicate model name: $M_NAME"
+    fi
+    seen_names["$M_NAME"]=1
+    if [ -n "${seen_destinations[$M_CANONICAL_DEST]:-}" ]; then
+      fail 2 "duplicate destination: $M_CANONICAL_DEST"
+    fi
+    seen_destinations["$M_CANONICAL_DEST"]=1
+    if [ -n "$MODEL_FILTER" ] && [ "$M_NAME" = "$MODEL_FILTER" ]; then
+      filter_found=1
+      filter_enabled="$M_ENABLE"
+    fi
+    if [ "$M_ENABLE" = true ] && { [ -z "$MODEL_FILTER" ] || [ "$M_NAME" = "$MODEL_FILTER" ]; }; then
+      selected_names+=("$M_NAME")
+    fi
+  done < <(jq -c '.models[]' "$MANIFEST_PATH")
+
+  if [ -n "$MODEL_FILTER" ] && [ "$filter_found" -eq 0 ]; then
+    fail 2 "unknown model: $MODEL_FILTER"
+  fi
+  if [ -n "$MODEL_FILTER" ] && [ "$filter_enabled" != true ]; then
+    fail 2 "model '$MODEL_FILTER' is disabled"
+  fi
+  if [ "${#selected_names[@]}" -eq 0 ]; then
+    printf 'no enabled models\n'
+    return 0
+  fi
+
+  for name in "${selected_names[@]}"; do
+    model_json="$(jq -c --arg n "$name" '.models[] | select(.name == $n)' "$MANIFEST_PATH")"
+    validate_manifest_model "$model_json" "$canonical_root"
+    if ! check_vault_for "$M_DEST" "$M_CANONICAL_DEST"; then
+      exit 3
+    fi
+    fetch_model_metadata "$M_REPO" "$M_REVISION"
+
+    model_total_bytes=0
+    model_present_bytes=0
+    model_required_bytes=0
+    missing_files=()
+    partial_files=()
+    mismatched_files=()
+
+    while IFS= read -r file_json; do
+      file_path="$(jq -r '.path' <<<"$file_json")"
+      file_sha="$(jq -r '.sha256' <<<"$file_json")"
+      file_size="$(jq -r '.size' <<<"$file_json")"
+      verify_upstream_file "$file_path" "$file_sha" "$file_size"
+      final="$M_CANONICAL_DEST/$file_path"
+      part_file="$final.$M_REVISION.part"
+      model_total_bytes=$((model_total_bytes + file_size))
+      if [ -f "$final" ]; then
+        actual="$(stat -c %s -- "$final")"
+        if [ "$actual" = "$file_size" ]; then
+          model_present_bytes=$((model_present_bytes + file_size))
+        else
+          mismatched_files+=("$file_path")
+        fi
+      elif [ -f "$part_file" ]; then
+        part_size="$(stat -c %s -- "$part_file")"
+        if [ "$part_size" -lt "$file_size" ]; then
+          remaining=$((file_size - part_size))
+          model_present_bytes=$((model_present_bytes + part_size))
+          model_required_bytes=$((model_required_bytes + remaining))
+          partial_files+=("$file_path ($part_size of $file_size bytes)")
+        elif [ "$part_size" -eq "$file_size" ]; then
+          model_present_bytes=$((model_present_bytes + file_size))
+        else
+          mismatched_files+=("$file_path (partial is $part_size bytes, expected $file_size)")
+        fi
+      else
+        model_required_bytes=$((model_required_bytes + file_size))
+        missing_files+=("$file_path")
+      fi
+    done < <(jq -c '.[]' <<<"$M_FILES_JSON")
+
+    model_files["$name"]="$M_FILES_JSON"
+    model_repo["$name"]="$M_REPO"
+    model_revision["$name"]="$M_REVISION"
+    model_quant["$name"]="$M_QUANT"
+    model_destination["$name"]="$M_CANONICAL_DEST"
+    model_declared_dest["$name"]="$M_DEST"
+    model_required["$name"]="$model_required_bytes"
+    model_total["$name"]="$model_total_bytes"
+    model_present["$name"]="$model_present_bytes"
+    if [ "${#missing_files[@]}" -gt 0 ]; then
+      model_missing["$name"]="$(printf '%s\n' "${missing_files[@]}")"
+    else
+      model_missing["$name"]=""
+    fi
+    if [ "${#partial_files[@]}" -gt 0 ]; then
+      model_partial["$name"]="$(printf '%s\n' "${partial_files[@]}")"
+    else
+      model_partial["$name"]=""
+    fi
+    if [ "${#mismatched_files[@]}" -gt 0 ]; then
+      model_mismatched["$name"]="$(printf '%s\n' "${mismatched_files[@]}")"
+    else
+      model_mismatched["$name"]=""
+    fi
+
+    probe="$(nearest_existing_parent "$M_CANONICAL_DEST")"
+    dev="$(stat -c %d -- "$probe")"
+    device_probe["$dev"]="$probe"
+    device_required["$dev"]=$(( ${device_required[$dev]:-0} + model_required_bytes ))
+  done
+
+  if [ "${#device_required[@]}" -gt 0 ]; then
+    for dev in "${!device_required[@]}"; do
+      if ! free="$(available_bytes "${device_probe[$dev]}")"; then
+        fail 1 "cannot determine free space for ${device_probe[$dev]}"
+      fi
+      printf 'space: %s bytes required, %s available on %s\n' \
+        "${device_required[$dev]}" "$free" "${device_probe[$dev]}"
+      if [ "$free" -lt "${device_required[$dev]}" ]; then
+        insufficient=1
+      fi
+    done
+  fi
+
+  if [ "$mode" = plan ]; then
+    for name in "${selected_names[@]}"; do
+      print_model_plan "$name"
+    done
+    if [ "$insufficient" -eq 1 ]; then
+      printf 'space: insufficient\n'
+    else
+      printf 'space: ok\n'
+    fi
+    return 0
+  fi
+
+  if [ "$insufficient" -eq 1 ]; then
+    fail 4 "insufficient space for the selected models"
+  fi
+
+  for name in "${selected_names[@]}"; do
+    apply_model "$name"
+  done
+}
+
+MODE=legacy
 DRY=0
-if [ "${1:-}" = "--dry-run" ]; then
-  DRY=1
-  shift
+MANIFEST_PATH="$DEFAULT_MANIFEST_PATH"
+MODEL_FILTER=""
+POSITIONAL=()
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    --dry-run)
+      DRY=1
+      shift
+      ;;
+    --plan)
+      MODE=plan
+      shift
+      ;;
+    --apply)
+      MODE=apply
+      shift
+      ;;
+    --manifest)
+      if [ "$#" -lt 2 ]; then
+        usage
+        exit 2
+      fi
+      MANIFEST_PATH="$2"
+      shift 2
+      ;;
+    --model)
+      if [ "$#" -lt 2 ]; then
+        usage
+        exit 2
+      fi
+      MODEL_FILTER="$2"
+      shift 2
+      ;;
+    --)
+      shift
+      while [ "$#" -gt 0 ]; do
+        POSITIONAL+=("$1")
+        shift
+      done
+      ;;
+    -*)
+      err "unknown option: $1"
+      usage
+      exit 2
+      ;;
+    *)
+      POSITIONAL+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [ "$MODE" != legacy ]; then
+  if [ "$DRY" = 1 ]; then
+    err "--dry-run is only valid in repo mode"
+    exit 2
+  fi
+  if [ "${#POSITIONAL[@]}" -ne 0 ]; then
+    err "manifest mode does not accept positional arguments"
+    usage
+    exit 2
+  fi
+  if [ -n "$MODEL_FILTER" ] && ! [[ "$MODEL_FILTER" =~ ^[a-z0-9][a-z0-9._-]*$ ]]; then
+    err "invalid model name: $MODEL_FILTER"
+    exit 2
+  fi
+  manifest_mode "$MODE"
+  exit 0
 fi
-if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
+
+if [ "$MANIFEST_PATH" != "$DEFAULT_MANIFEST_PATH" ] || [ -n "$MODEL_FILTER" ]; then
+  err "--manifest and --model require --plan or --apply"
+  exit 2
+fi
+if [ "${#POSITIONAL[@]}" -lt 1 ] || [ "${#POSITIONAL[@]}" -gt 2 ]; then
   usage
   exit 2
 fi
 
-REPO="$1"
-QUANT="${2:-UD-Q4_K_XL}"
+REPO="${POSITIONAL[0]}"
+QUANT="${POSITIONAL[1]:-UD-Q4_K_XL}"
 if ! [[ "$REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || ! safe_relative_path "$REPO"; then
-  echo "invalid HuggingFace repo: $REPO (expected owner/name)" >&2
+  err "invalid HuggingFace repo: $REPO (expected owner/name)"
   exit 2
 fi
 if [ -z "$QUANT" ]; then
-  echo "quant substring must not be empty" >&2
+  err "quant substring must not be empty"
   exit 2
 fi
 if [[ "$QUANT" == -* ]]; then
-  echo "unknown option: $QUANT" >&2
+  err "unknown option: $QUANT"
   exit 2
 fi
 
-DEST_ROOT="${LLM_MODELS_DIR:-/mnt/vault/lmstudio-models}"
-VAULT_DEVICE=@vaultDevice@
-check_vault() {
-  if [[ "$DEST_ROOT" != /mnt/vault && "$DEST_ROOT" != /mnt/vault/* ]]; then
-    return 0
-  fi
-  local expected actual
-  if [[ -n "$VAULT_DEVICE" && -b "$VAULT_DEVICE" ]] &&
-    expected="$(lsblk -dnro MAJ:MIN -- "$VAULT_DEVICE")" &&
-    actual="$(findmnt -nro MAJ:MIN --mountpoint /mnt/vault)" &&
-    [[ -n "$expected" && "$actual" == "$expected" ]]; then
-    return 0
-  fi
-  echo "Vault is not mounted from the configured device" >&2
-  return 1
-}
-if [[ "$DRY" != 1 ]]; then
-  check_vault
-fi
-api_url="https://huggingface.co/api/models/$REPO?blobs=true"
-
-if ! metadata="$(curl -fsSL "$api_url")"; then
-  echo "failed to read HuggingFace metadata for '$REPO'" >&2
-  exit 1
-fi
-if ! jq -e '.siblings | type == "array"' >/dev/null <<< "$metadata"; then
-  echo "invalid HuggingFace metadata for '$REPO'" >&2
-  exit 1
-fi
-if ! revision="$(jq -er '.sha | select(type == "string" and test("^[A-Fa-f0-9]{40}$"))' <<< "$metadata")"; then
-  echo "invalid HuggingFace revision for '$REPO'" >&2
-  exit 1
-fi
-base_url="https://huggingface.co/$REPO/resolve/$revision"
-if ! gguf_list="$(jq -r '.siblings[]?.rfilename | select(type == "string" and endswith(".gguf"))' <<< "$metadata")"; then
-  echo "invalid HuggingFace metadata for '$REPO'" >&2
-  exit 1
-fi
-files=()
-if [ -n "$gguf_list" ]; then
-  mapfile -t files <<< "$gguf_list"
-fi
-if [ "${#files[@]}" -eq 0 ]; then
-  echo "no .gguf in repo '$REPO' (check huggingface.co/$REPO)" >&2
-  exit 1
-fi
-for file in "${files[@]}"; do
-  if ! safe_relative_path "$file"; then
-    echo "unsafe GGUF path in HuggingFace metadata: $file" >&2
-    exit 1
-  fi
-done
-
-pick=""
-if select_first_match "$QUANT"; then
-  pick="$SELECTED_FILE"
-else
-  echo "quant '$QUANT' not found. Available quants in $REPO:"
-  printf '%s\n' "${files[@]}" | awk 'tolower($0) !~ /mmproj/' | sed -E 's/.*-(UD-)?(I?Q[0-9][^.]*|BF16|F16).*/   \1\2/' | sort -u
-  for fallback_quant in UD-Q4_K_XL Q4_K_M UD-Q4_K_M Q4_0; do
-    if select_first_match "$fallback_quant"; then
-      pick="$SELECTED_FILE"
-      echo "-> falling back to: $pick"
-      break
-    fi
-  done
-  if [ -z "$pick" ]; then
-    echo "pick one explicitly: llm-pull $REPO <quant>" >&2
-    exit 1
-  fi
-fi
-
-todo=()
-if [[ "$pick" =~ ^(.*)-([0-9]{5})-of-([0-9]{5})\.gguf$ ]]; then
-  stem="${BASH_REMATCH[1]}"
-  total_text="${BASH_REMATCH[3]}"
-  total=$((10#$total_text))
-  declare -a shards=()
-
-  if [ "$total" -lt 1 ]; then
-    echo "invalid shard count in filename: $pick" >&2
-    exit 1
-  fi
-  for file in "${files[@]}"; do
-    if [[ "$file" =~ ^(.*)-([0-9]{5})-of-([0-9]{5})\.gguf$ ]] \
-      && [ "${BASH_REMATCH[1]}" = "$stem" ] \
-      && [ "${BASH_REMATCH[3]}" = "$total_text" ]; then
-      part=$((10#${BASH_REMATCH[2]}))
-      if [ "$part" -lt 1 ] || [ "$part" -gt "$total" ] || [ -n "${shards[part]:-}" ]; then
-        echo "invalid or duplicate shard in metadata: $file" >&2
-        exit 1
-      fi
-      shards[part]="$file"
-    fi
-  done
-  for ((part = 1; part <= total; part++)); do
-    if [ -z "${shards[part]:-}" ]; then
-      printf 'missing shard %05d-of-%05d for %s\n' "$part" "$total" "$stem" >&2
-      exit 1
-    fi
-    todo+=("${shards[part]}")
-  done
-  echo "sharded model: ${#todo[@]} parts"
-else
-  todo=("$pick")
-fi
-
-dest="$DEST_ROOT/$REPO"
-first="${todo[0]}"
-suffix=""
-[ "${#todo[@]}" -gt 1 ] && suffix=" (+shards)"
-echo "repo:  $REPO"
-echo "quant: $QUANT  ->  $first$suffix"
-echo "dest:  $dest/"
-if [ "$DRY" = 1 ]; then
-  echo "(dry-run) would download:"
-  for file in "${todo[@]}"; do
-    printf '   %s/%s\n' "$base_url" "$(urlencode_path "$file")"
-  done
-  exit 0
-fi
-
-check_vault
-mkdir -p "$dest"
-exec 9>"$dest/.llm-pull.lock"
-flock 9
-check_vault
-
-checksum_matches() {
-  local sum
-  sum="$(sha256sum < "$2")" || return 1
-  [[ "${sum%% *}" == "$1" ]]
-}
-publish=()
-for file in "${todo[@]}"; do
-  if ! checksum="$(jq -er --arg file "$file" '
-    .siblings[] | select(.rfilename == $file) | .lfs.sha256
-    | select(type == "string" and test("^[a-f0-9]{64}$"))
-  ' <<< "$metadata")"; then
-    echo "missing upstream SHA-256 for $file" >&2
-    exit 1
-  fi
-  final="$dest/$file"
-  part_file="$final.$revision.part"
-  mkdir -p "$(dirname "$final")"
-  if [ -f "$final" ]; then
-    if ! checksum_matches "$checksum" "$final"; then
-      echo "existing $final differs from revision $revision. Move it aside before retrying." >&2
-      exit 1
-    fi
-    echo ":: $file (verified)"
-    continue
-  fi
-
-  echo ":: $file"
-  encoded_file="$(urlencode_path "$file")"
-  if ! curl -fL --retry 3 -C - -o "$part_file" "$base_url/$encoded_file"; then
-    echo "download failed: $file (partial data kept at $part_file)" >&2
-    exit 1
-  fi
-  if ! checksum_matches "$checksum" "$part_file"; then
-    echo "checksum mismatch for $part_file. Move the partial file aside before retrying." >&2
-    exit 1
-  fi
-  publish+=("$file")
-done
-
-for file in "${publish[@]}"; do
-  if [ ! -f "$dest/$file.$revision.part" ]; then
-    echo "missing completed download: $file" >&2
-    exit 1
-  fi
-done
-for ((index = ${#publish[@]} - 1; index >= 0; index--)); do
-  file="${publish[index]}"
-  mv -- "$dest/$file.$revision.part" "$dest/$file"
-done
-
-# Link into llmfit’s flat cache because it does not search nested directories.
-LLMFIT_CACHE="${LLMFIT_CACHE:-$HOME/.cache/llmfit/models}"
-mkdir -p "$LLMFIT_CACHE"
-for file in "${todo[@]}"; do
-  case "$(basename "$file")" in mmproj*) continue ;; esac
-  cache_link="$LLMFIT_CACHE/$(basename "$file")"
-  if [ -e "$cache_link" ] || [ -L "$cache_link" ]; then
-    if [ "$(readlink -f -- "$cache_link" 2>/dev/null || true)" != "$(readlink -f -- "$dest/$file")" ]; then
-      echo "llmfit cache name already belongs to another model: $cache_link" >&2
-    fi
-    continue
-  fi
-  ln -s "$dest/$file" "$cache_link"
-done
-
-echo
-echo "done -> $dest/$first"
-echo "next:"
-echo "   llm-fit \"$dest/$first\" 8192     # (optional) check it fits a context"
+legacy_mode "$REPO" "$QUANT"

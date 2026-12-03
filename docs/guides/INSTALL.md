@@ -1,5 +1,36 @@
 # Remote installation from NixOS Minimal Live
 
+## Custom recovery image (under development)
+
+The locked custom recovery image can be built without activating the host:
+
+```bash
+nix build --no-link --no-update-lock-file --no-write-lock-file \
+  .#nixosConfigurations.recovery-iso.config.system.build.isoImage
+```
+
+The recovery profile reads controller public keys from
+`hosts/laptop/ssh-keys.nix`. Until an owner-approved key is enrolled, remote
+login is unavailable. SSH accepts keys only for `recovery`; root and password
+login are disabled. Verify the newly generated SSH host fingerprint at the
+recovery console or through a previously trusted channel before connecting.
+The account has no blanket sudo access: privileged installation requires a
+separately authorized console procedure. The image does not install or format
+disks on boot. Its installer files are under `/iso`; `recovery-doctor` and
+`recovery-preflight` invoke their respective read-only checks.
+
+After building, compute the image SHA-256 and deliver it through an
+authenticated channel independent of the image download. A locally printed
+hash alone does not establish trust. Publication location, signing key, and
+trust anchor are still owner decisions. The ISO and its VM acceptance test
+remain under development; no physical boot is asserted by a build.
+
+The disposable test `tests/recovery-iso-test.sh` creates temporary SSH keys
+and virtual disks, builds a fixture image from a copy of tracked source, and
+boots it with and without networking. It requires KVM or QEMU emulation,
+substantial temporary storage, and loopback port 2242 (override with
+`D03_TEST_SSH_PORT`). It does not enroll a production key or publish an ISO.
+
 Use an x86_64 UEFI NixOS Minimal ISO and a recovery console independent of
 the target OS. Connect the laptop to Ethernet before booting the ISO. Keep a
 backup of Vault and any system data you need on separate media. Confirm you
@@ -99,8 +130,22 @@ the native library search path to a foreign tool and its children, run
 ## Regression checks
 
 ```bash
+./scripts/validate.sh
 ./scripts/validate-release.sh
 ```
+
+`validate-release.sh` is the single release gate. It runs the static checks,
+builds both laptop closures, executes both VM tests when `/dev/kvm` is
+available, and runs `scripts/release-smoke.sh` with the laptop closure's tools
+on `PATH`. The smoke suite exercises native-runtime loading, pip, Node, Rust,
+C++ compilation/linking and execution, plus Restic init, backup, integrity
+check, staged restore and byte comparison. Every required check must pass; a
+missing KVM device or an unavailable tool is reported as blocked and fails the
+gate instead of being skipped silently.
+
+The gate writes `release-validation.json` with per-check statuses. The optional
+hardware-only acceptance check remains `not-run` until the owner consents to
+testing the real machine. CI runs the same entrypoint and uploads that artifact.
 
 The storage test boots UEFI guests with both attachment orders, exercises
 serial, mount, swap and protected-filesystem checks, and reads the Vault

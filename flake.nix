@@ -14,6 +14,13 @@
       url = "github:WillGle/rofi-hub";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # O05 owner decision: sops-nix + age. Pinned to an immutable revision;
+    # keep the nixpkgs input aligned with the host to avoid duplicate sets.
+    sops-nix = {
+      url = "github:Mic92/sops-nix/d5abe5e53200ad48254e8e6bd95e6cef94e66577";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -82,6 +89,12 @@
         minimal = mkHost {
           hostModule = ./hosts/minimal/default.nix;
         };
+
+        # D03 custom recovery ISO (pinned official NixOS ISO modules).
+        # Build: nix build .#nixosConfigurations.recovery-iso.config.system.build.isoImage
+        recovery-iso = mkHost {
+          hostModule = ./profiles/recovery-iso.nix;
+        };
       };
 
       homeCleanupBin =
@@ -121,6 +134,108 @@
               touch $out
             '';
 
+        flatpak-inventory = import ./tests/flatpak-inventory.nix {
+          inherit lib pkgs;
+          laptopConfig = hostConfigs.laptop.config;
+          laptopBaseConfig = hostConfigs.laptop-base.config;
+          minimalConfig = hostConfigs.minimal.config;
+          modulePath = ./modules/applications/flatpak.nix;
+        };
+
+        flatpak-reconcile = import ./tests/flatpak-reconcile.nix {
+          inherit pkgs;
+          reconciler = hostConfigs.laptop.config.instaNix.flatpak.reconcile.package;
+          manifest = hostConfigs.laptop.config.instaNix.flatpak.manifest;
+        };
+
+        developer-tools-manifest = import ./tests/developer-tools.nix {
+          inherit lib pkgs;
+          laptopConfig = hostConfigs.laptop.config;
+          laptopBaseConfig = hostConfigs.laptop-base.config;
+          minimalConfig = hostConfigs.minimal.config;
+          modulePath = ./modules/applications/developer-tools.nix;
+        };
+
+        developer-tools-reconcile = import ./tests/developer-tools-reconcile.nix {
+          inherit pkgs;
+          reconciler = hostConfigs.laptop.config.instaNix.developerTools.package;
+          manifest = hostConfigs.laptop.config.instaNix.developerTools.manifest;
+        };
+
+        llm-models = import ./tests/llm-models.nix {
+          inherit lib pkgs;
+          laptopConfig = hostConfigs.laptop.config;
+          laptopBaseConfig = hostConfigs.laptop-base.config;
+          minimalConfig = hostConfigs.minimal.config;
+          modulePath = ./modules/system/llm/options.nix;
+        };
+
+        llm-pull-manifest = import ./tests/llm-pull-manifest.nix {
+          inherit pkgs;
+          llmPull = hostConfigs.laptop.config.instaNix.llm.pullPackage;
+        };
+
+        secrets = import ./tests/secrets.nix {
+          inherit lib pkgs;
+          laptopConfig = hostConfigs.laptop.config;
+          laptopBaseConfig = hostConfigs.laptop-base.config;
+          minimalConfig = hostConfigs.minimal.config;
+          modulePath = ./modules/system/secrets/options.nix;
+          sopsModule = inputs.sops-nix.nixosModules.sops;
+        };
+
+        secrets-runtime = import ./tests/secrets-runtime.nix {
+          inherit pkgs;
+          sopsInstall = hostConfigs.laptop.config.sops.package;
+          secretsTools = hostConfigs.laptop.config.instaNix.secrets.package;
+        };
+
+        inventory = import ./tests/inventory.nix {
+          inherit lib pkgs;
+          laptopBaseConfig = hostConfigs.laptop-base.config;
+        };
+
+        orchestration-fixtures =
+          pkgs.runCommand "check-orchestration-fixtures"
+            {
+              nativeBuildInputs = with pkgs; [
+                python3
+                openssh
+                jq
+                bash
+                coreutils
+                findutils
+                gnugrep
+                gawk
+              ];
+            }
+            ''
+              export PYTHONDONTWRITEBYTECODE=1
+              cd ${./.}
+              python3 -m unittest discover -s tests -p 'test_orchestration_*.py'
+              touch "$out"
+            '';
+
+        backup = import ./tests/backup.nix {
+          inherit lib pkgs;
+          modulePath = ./modules/system/backup;
+        };
+
+        application-consistent-snapshots = import ./tests/application-snapshots.nix {
+          inherit pkgs;
+          appSnapshot = hostConfigs.laptop.config.instaNix.backup.appSnapshotPackage;
+        };
+
+        retention-and-restore-drills = import ./tests/retention-and-restore-drills.nix {
+          inherit pkgs;
+          dataSh = ./install/data.sh;
+        };
+
+        backup-runtime = import ./tests/backup-runtime.nix {
+          inherit pkgs;
+          instaNixData = hostConfigs.laptop.config.instaNix.backup.package;
+        };
+
         shellcheck =
           pkgs.runCommand "check-shellcheck"
             {
@@ -151,12 +266,15 @@
               xargs -0 shellcheck -x -s bash -S warning -e SC1090,SC1091,SC2034,SC2209 < scripts.nul
               shellcheck -x -s bash -S warning -e SC1090,SC1091,SC2034,SC2209 \
                 ${./install.sh} \
+                ${./install/inventory.sh} \
                 ${./install/preflight.sh} \
                 ${./install/prepare-release.sh} \
                 ${./install/install-release.sh} \
                 ${./install/data.sh} \
                 ${./install/provision-disk.sh} \
                 ${./scripts/validate-release.sh} \
+                ${./scripts/release-smoke.sh} \
+                ${./scripts/doctor.sh} \
                 "$homeCleanup"
               touch $out
             '';
@@ -170,6 +288,7 @@
                 findutils
                 gawk
                 gnused
+                git
                 jq
                 util-linux
               ];
@@ -189,8 +308,22 @@
 
       packages.x86_64-linux = {
         inherit (pkgs) nixos-install-tools;
+        recovery-test-qemu = pkgs.qemu;
+        recovery-test-ovmf = pkgs.OVMF.fd;
+        recovery-test-iso-tools = pkgs.buildEnv {
+          name = "recovery-test-iso-tools";
+          paths = [
+            pkgs.xorriso
+            pkgs.squashfsTools
+          ];
+        };
         remote-install-storage-test = pkgs.testers.runNixOSTest ./tests/remote-install-storage.nix;
         remote-install-e2e = pkgs.testers.runNixOSTest ./tests/remote-install-e2e.nix;
+        orchestration-storage-test = pkgs.testers.runNixOSTest ./tests/orchestration-storage.nix;
+        orchestration-e2e = pkgs.testers.runNixOSTest (import ./tests/orchestration-e2e.nix false);
+        orchestration-e2e-vault-first = pkgs.testers.runNixOSTest (
+          import ./tests/orchestration-e2e.nix true
+        );
       };
 
       checks.x86_64-linux = checks;

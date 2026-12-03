@@ -1,0 +1,162 @@
+name: Trusted release publishing
+
+# D02: owner-approved, exact-SHA, locked-input release. No PR triggers, no
+# main promotion, no tag creation, no production upload in this file. Runs on
+# an owner-enrolled persistent builder; production backend and trust anchor
+# remain O06/owner enrollment blockers.
+on:
+  push:
+    tags:
+      - 'release-stable-*'
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact 40-hex commit SHA to release
+        required: true
+        type: string
+      tag:
+        description: Approved stable tag name resolving to expected_sha
+        required: true
+        type: string
+      release_id:
+        description: Unique immutable release id
+        required: true
+        type: string
+      approve_publication:
+        description: Owner approval for exactly this publication
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trusted-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish verified release
+    runs-on:
+      group: release
+      labels: [self-hosted, linux, x64, persistent-builder]
+    environment: release
+    timeout-minutes: 180
+    steps:
+      - name: Reject unapproved trigger and main promotion
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_EVENT_NAME}" == pull_request* ]]; then
+            echo 'release workflow must not run on pull requests' >&2; exit 1
+          fi
+          if [[ "${GITHUB_REF}" == refs/heads/main || "${GITHUB_REF}" == refs/heads/master ]]; then
+            echo 'never automatically promote main' >&2; exit 1
+          fi
+          if [[ "${GITHUB_EVENT_NAME}" == workflow_dispatch ]]; then
+            [[ "${{ inputs.approve_publication }}" == true ]] || { echo 'owner approval required' >&2; exit 1; }
+            expected="${{ inputs.expected_sha }}"
+            tag="${{ inputs.tag }}"
+            release_id="${{ inputs.release_id }}"
+          else
+            [[ "${GITHUB_EVENT_NAME}" == push && "${GITHUB_REF_TYPE}" == tag ]] || { echo 'approved stable tag required' >&2; exit 1; }
+            [[ "${GITHUB_REF_NAME}" == release-stable-* ]] || { echo 'unapproved tag name' >&2; exit 1; }
+            expected="${GITHUB_SHA}"
+            tag="${GITHUB_REF_NAME}"
+            release_id="${GITHUB_REF_NAME}"
+            [[ -n "${RELEASE_OWNER_APPROVAL:-}" ]] || { echo 'RELEASE_OWNER_APPROVAL must be set for tag releases' >&2; exit 1; }
+          fi
+          [[ "$expected" =~ ^[0-9a-f]{40}$ ]] || { echo 'exact lowercase 40-hex SHA required' >&2; exit 1; }
+          [[ -n "$tag" && -n "$release_id" ]] || { echo 'tag and release id required' >&2; exit 1; }
+          printf 'EXPECTED_SHA=%s\nRELEASE_TAG=%s\nRELEASE_ID=%s\n' "$expected" "$tag" "$release_id" >> "$GITHUB_ENV"
+
+      - name: Checkout exact approved commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Nix without release credentials
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
+        with:
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+
+      - name: Verify tag, checkout, locked inputs, and production enrollment
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          [[ "$actual" == "$EXPECTED_SHA" ]]
+          [[ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" == "$EXPECTED_SHA" ]]
+          [[ -f flake.lock && -f hosts/laptop/ssh-keys.nix ]]
+          [[ "$(git status --porcelain)" == "" ]]
+          # Production builder requires owner-approved controller key; no test key fallback.
+          [[ -s hosts/laptop/ssh-keys.nix && "$(grep -Ev '^[[:space:]]*(#.*)?$' hosts/laptop/ssh-keys.nix | wc -l)" -gt 1 ]]
+          nix --extra-experimental-features 'nix-command flakes' eval --no-update-lock-file --no-write-lock-file .#nixosConfigurations.laptop.config.instaNix.inventory --json >/dev/null
+
+      - name: Require owner-approved release environment and backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -n "${RELEASE_SIGNING_KEY:-}" ]] || { echo 'RELEASE_SIGNING_KEY not enrolled' >&2; exit 1; }
+          [[ -n "${RELEASE_TRUST_ANCHOR:-}" && -f "${RELEASE_TRUST_ANCHOR}" ]] || { echo 'external trust anchor not enrolled' >&2; exit 1; }
+          [[ -n "${RELEASE_TRUST_ANCHOR_SHA256:-}" ]] || { echo 'trust anchor pin not enrolled' >&2; exit 1; }
+          [[ -n "${RELEASE_SIGNER_IDENTITY:-}" ]] || { echo 'signer identity not enrolled' >&2; exit 1; }
+          [[ -n "${RELEASE_ARTIFACT_STORE:-}" ]] || { echo 'owner-approved artifact store not enrolled' >&2; exit 1; }
+          [[ -n "${RELEASE_OWNER_APPROVAL:-}" ]] || { echo 'owner publication approval not enrolled' >&2; exit 1; }
+
+      - name: Run complete validation for this exact SHA
+        shell: bash
+        run: ./scripts/validate-release.sh --results "$RUNNER_TEMP/release-validation.json" --commit "$EXPECTED_SHA"
+
+      - name: Build independent profile bundles in new staging directories
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/insta-nix-release"
+          rm -rf -- "$root" # only a new per-run temp directory; no artifact-store deletion
+          mkdir -p "$root"
+          for profile in laptop-base laptop; do
+            mkdir "$root/$profile"
+            INSTA_NIX_VALIDATION_REPORT="$RUNNER_TEMP/release-validation.json" \
+            INSTA_NIX_RELEASE_TAG="$RELEASE_TAG" \
+            INSTA_NIX_RELEASE_SIGNING_KEY="$RELEASE_SIGNING_KEY" \
+              ./install/prepare-release.sh "$EXPECTED_SHA" "$profile" "$root/$profile"
+          done
+          printf '%s\n' "$root" > "$RUNNER_TEMP/release-root"
+
+      - name: Publish atomically after complete verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$(cat "$RUNNER_TEMP/release-root")"
+          for profile in laptop-base laptop; do
+            # Existing tag + duplicate checks reject repeated publishing; no baseline removal.
+            [[ ! -e "$RELEASE_ARTIFACT_STORE/$RELEASE_ID-$profile" ]]
+            ./scripts/publish-release.sh \
+              --bundle "$root/$profile" --store "$RELEASE_ARTIFACT_STORE" \
+              --release-id "$RELEASE_ID-$profile" --schema 1 --signed --approve-publish \
+              --trust-anchor "$RELEASE_TRUST_ANCHOR" --trust-anchor-sha256 "$RELEASE_TRUST_ANCHOR_SHA256" \
+              --identity "$RELEASE_SIGNER_IDENTITY" --namespace insta-nix-release \
+              --expected-sha "$EXPECTED_SHA" --expected-tag "$RELEASE_TAG" \
+              --expected-profile "$profile" --expected-architecture x86_64-linux
+          done
+
+      - name: Verify published artifacts and retain previous known-good baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$(cat "$RUNNER_TEMP/release-root")"
+          for profile in laptop-base laptop; do
+            [[ -f "$RELEASE_ARTIFACT_STORE/$RELEASE_ID-$profile/PUBLISHED" ]]
+            ./scripts/verify-release.sh \
+              --bundle "$RELEASE_ARTIFACT_STORE/$RELEASE_ID-$profile" --schema 1 --signed \
+              --trust-anchor "$RELEASE_TRUST_ANCHOR" --trust-anchor-sha256 "$RELEASE_TRUST_ANCHOR_SHA256" \
+              --identity "$RELEASE_SIGNER_IDENTITY" --namespace insta-nix-release \
+              --manifest-digest "$(sha256sum "$RELEASE_ARTIFACT_STORE/$RELEASE_ID-$profile/SHA256SUMS" | awk '{print $1}')" \
+              --expected-sha "$EXPECTED_SHA" --expected-tag "$RELEASE_TAG" \
+              --expected-profile "$profile" --expected-architecture x86_64-linux
+          done
+          # No cleanup of previous releases or baseline artifacts.
