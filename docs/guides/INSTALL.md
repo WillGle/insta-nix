@@ -1,5 +1,107 @@
 # Remote installation from NixOS Minimal Live
 
+## Quick manual runbook
+
+This is the manual `install.sh` path, not the automated controller. Replace each
+`<...>` value, run the blocks in order, and stop on any error. Back up Vault and
+keep the release manifest SHA-256 available through a trusted channel.
+
+### 1. Build the release (builder)
+
+From a clean checkout on a machine with a persistent Nix store:
+
+```bash
+cd '<installer-checkout>'
+revision=$(git rev-parse HEAD)
+release='<release-directory>'
+bash install/prepare-release.sh "$revision" laptop-base "$release"
+sha256sum "$release/SHA256SUMS" | awk '{print $1}'
+```
+
+The output directory must be new and outside the checkout. Save the printed
+SHA-256 for the Live session.
+
+### 2. Set and check the Live values
+
+Boot the UEFI NixOS Minimal ISO. Stage the release on persistent storage that is
+not the target disk or `/mnt`, then set:
+
+```bash
+release='<release-directory>'
+installer='<installer-checkout>'
+manifest_sha256='<sha256-of-SHA256SUMS>'
+disk_by_id='/dev/disk/by-id/<whole-disk>'
+serial='<disk-serial>'
+root_uuid='<root-ext4-uuid>'
+esp_uuid='<esp-fat-volume-uuid>'
+vault_uuid='<vault-ext4-uuid>'
+
+[[ "$(git -C "$installer" rev-parse HEAD)" == "$(sed -n '1p' "$release/release")" &&
+   "/dev/disk/by-uuid/$root_uuid" == "$(sed -n '4p' "$release/release")" &&
+   "/dev/disk/by-uuid/$esp_uuid" == "$(sed -n '5p' "$release/release")" &&
+   "/dev/disk/by-uuid/$vault_uuid" == "$(sed -n '6p' "$release/release")" ]] ||
+  { printf 'error: installer or filesystem IDs differ from release\n' >&2; exit 1; }
+```
+
+The installer checkout must be the release revision. The UUIDs must match
+`release` lines 4-6. Use an absolute release path.
+
+### 3. Verify and preflight
+
+```bash
+bash "$installer/install.sh" "$release" "$manifest_sha256" --check-bundle
+sudo bash "$installer/install.sh" "$release" "$manifest_sha256" \
+  --preflight "$disk_by_id" "$serial"
+```
+
+`--check-bundle` checks the release files. `--preflight` is read-only and must
+pass immediately before partitioning.
+
+### 4. Prepare, mount, and install
+
+`--prepare-disk` erases the selected disk. Check `disk_by_id` and `serial` twice.
+
+```bash
+sudo bash "$installer/install.sh" "$release" "$manifest_sha256" \
+  --prepare-disk "$disk_by_id" "$serial"
+
+sudo mkdir -p /mnt /mnt/boot /mnt/vault
+sudo mount "/dev/disk/by-uuid/$root_uuid" /mnt
+sudo mount "/dev/disk/by-uuid/$esp_uuid" /mnt/boot
+sudo mount "/dev/disk/by-uuid/$vault_uuid" /mnt/vault
+
+sudo bash "$installer/install.sh" "$release" "$manifest_sha256" \
+  --install-mounted "$disk_by_id" "$serial"
+```
+
+Type `ERASE <disk-serial>` when prompted. This formats the OS disk only; Vault
+is not formatted. If root and ESP already exist, skip `--prepare-disk` and start
+with `mkdir`.
+
+### 5. Save metadata, reboot, and verify
+
+```bash
+release_metadata_dir=/etc/nixos-release
+sudo install -d -m 0755 "/mnt$release_metadata_dir"
+sudo install -m 0644 "$release/release" "$release/SHA256SUMS" \
+  "/mnt$release_metadata_dir/"
+
+sudo reboot
+```
+
+Remove the Live media and boot the installed disk. Confirm the new SSH host
+fingerprint on the console. Then reconnect and verify:
+
+```bash
+ssh -p 2222 '<admin-user>@<laptop-address>'
+sudo bash /etc/nixos/install.sh /etc/nixos-release \
+  '<sha256-of-SHA256SUMS>' --verify
+```
+
+`--verify` checks the booted closure, the `/`, `/boot`, and `/mnt/vault`
+mounts, and SSH. Check Vault data and confirm an older boot generation is
+selectable before deploying the full profile.
+
 ## Custom recovery image (under development)
 
 The locked custom recovery image can be built without activating the host:
@@ -77,10 +179,10 @@ the protected Vault UUID from the release. Stop on any mismatch. The script
 checks the selected disk and its descendants, including mounts, swap and
 device holders.
 
-If root and ESP are already prepared, mount only the intended root at `/mnt`
-and its ESP at `/mnt/boot`. For a clean install, create the GPT, ext4 root and
-FAT ESP using the following command. It asks you to type `ERASE` followed by
-the verified serial.
+If root and ESP are already prepared, mount the intended root at `/mnt`, its
+ESP at `/mnt/boot`, and the existing Vault at `/mnt/vault` before installing.
+For a clean install, create the GPT, ext4 root and FAT ESP using the following
+command. It asks you to type `ERASE` followed by the verified serial.
 
 ```bash
 sudo bash install.sh "$release" "$manifest_sha256" --prepare-disk "$disk_by_id" "$serial"
@@ -90,10 +192,14 @@ For manual partitioning, give the new ext4 filesystem
 the provisioned UUID with `mkfs.ext4 -U`, and give the FAT ESP its provisioned
 volume ID with `mkfs.fat -i` (the UUID's eight hex digits without the hyphen).
 On a replacement host, assign new unique IDs and prepare a release containing
-those IDs before formatting. Keep the Vault disk out of this operation and
-leave it unmounted in the Live environment.
+those IDs before formatting. Keep the Vault disk out of the formatting
+operation; mount the existing Vault filesystem at `/mnt/vault` only for
+`--install-mounted`, as shown in the runbook above.
 
 ## Install and reconnect
+
+Mount the verified root at `/mnt`, its ESP at `/mnt/boot`, and the existing
+Vault at `/mnt/vault`. Do not mount anything else under `/mnt`.
 
 ```bash
 sudo bash install.sh "$release" "$manifest_sha256" \
