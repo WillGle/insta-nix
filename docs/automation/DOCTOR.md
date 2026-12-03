@@ -1,9 +1,15 @@
 # Read-only doctor
 
-`scripts/doctor.sh` reports machine health and compares live facts with the
-desired storage policy in `/etc/fstab`. It is safe to run on a healthy or a
-broken system: it never writes to the machine, never invokes `sudo`, and never
-changes mounts, devices, services, or network state.
+`scripts/doctor.sh` reports machine health. It compares the live system with
+the storage policy in `/etc/fstab`.
+
+It is safe to run on a healthy or broken machine. It never:
+
+- writes to the machine
+- runs `sudo`
+- changes mounts, devices, services, or network state
+
+## Run it
 
 ```bash
 ./scripts/doctor.sh
@@ -11,26 +17,37 @@ changes mounts, devices, services, or network state.
 ./scripts/doctor.sh --profile laptop-base
 ```
 
-Exit status:
+## Exit codes
 
-| Status | Meaning |
+| Code | Meaning |
 |---|---|
-| `0` | every required check passed (optional checks may warn or be unknown) |
-| `1` | a required check failed or is unknown |
-| `2` | invalid command line or profile |
+| `0` | All required checks passed. Optional checks may warn or be unknown. |
+| `1` | A required check failed or is unknown. |
+| `2` | The command line or profile is invalid. |
 
-`--json` emits schema `1`. The report includes `schema`, `generated_at`,
-`profile`, `status`, a per-status `summary`, an `inventory` split into
-`machine` facts and `policy` from `/etc/fstab`, and a `checks` array. Every
-check has `name`, `required`, `status` (`pass`, `warn`, `fail`, `unknown`),
-`detail`, and `timestamp`.
+## JSON report
+
+`--json` uses schema `1`. The report contains:
+
+- `schema`
+- `generated_at`
+- `profile`
+- `status`
+- a `summary` with counts per status
+- `inventory`, split into `machine` facts and `policy` from `/etc/fstab`
+- a `checks` array
+
+Each check has `name`, `required`, `status`, `detail`, and `timestamp`.
+Status is one of `pass`, `warn`, `fail`, or `unknown`.
 
 ## Profiles
 
-The profile is chosen with `--profile`, then `DOCTOR_PROFILE`, otherwise
-auto-detected from the current system. Auto-detection treats a system with
-Sway or Waybar as `laptop`, a recovery system with `restic` as `laptop-base`,
-and anything else as `minimal`.
+Choose a profile with `--profile`, then `DOCTOR_PROFILE`. If neither is set,
+the script picks one:
+
+- A system with Sway or Waybar is `laptop`.
+- A recovery system with `restic` is `laptop-base`.
+- Anything else is `minimal`.
 
 | Check | laptop | laptop-base | minimal |
 |---|---|---|---|
@@ -41,61 +58,71 @@ and anything else as `minimal`.
 | toolchain and native runtime | required | optional | optional |
 | backup, network, DNS, user units, GPU, SMART | optional | optional | optional |
 
-## Checks
+## What each check does
 
-- `storage-root`, `storage-esp`, `storage-vault` compare the mounted
-  `MAJ:MIN`, filesystem UUID, and filesystem type with `/etc/fstab`. Expected
-  `MAJ:MIN` is resolved through `lsblk`.
+- `storage-root`, `storage-esp`, and `storage-vault` compare the mounted
+  `MAJ:MIN`, filesystem UUID, and filesystem type with `/etc/fstab`.
+  `lsblk` resolves the expected `MAJ:MIN`.
 - `root-capacity` reports free bytes and inodes for `/`.
-- `swap` reads `/proc/swaps` and checks the profile's zram/swapfile policy.
+- `swap` reads `/proc/swaps` and checks the profile's zram and swapfile rules.
 - `system-paths` checks `/run/current-system`, `/run/booted-system`, and
-  `/nix/var/nix/profiles/system`, and warns when a reboot or activation is
+  `/nix/var/nix/profiles/system`. It warns when a reboot or activation is
   pending.
-- `systemd-system` fails on failed system units. `systemd-user` is optional and
-  reports `unknown` when no user bus is available, so it is safe over SSH and in
-  recovery.
-- `network` and `dns` report a default route and resolver configuration.
-- `ssh` checks the configured listener, password authentication, root login,
-  and whether the primary user has an `authorized_keys` file. Missing owner keys
-  are a warning, not a failure.
-- `toolchain` checks the required compiler, runtime, package-manager, Restic,
+- `systemd-system` fails when a system unit has failed.
+- `systemd-user` is optional. It reports `unknown` when no user bus is
+  available, so it is safe over SSH and in recovery.
+- `network` and `dns` report the default route and resolver config.
+- `ssh` checks the listener, password login, root login, and whether the
+  primary user has an `authorized_keys` file. Missing owner keys are a warning,
+  not a failure.
+- `toolchain` checks the required compiler, runtime, package manager, Restic,
   and `with-nix-runtime` commands on `laptop`.
-- `backup` reads `/var/lib/insta-nix/backup/status.json`. An absent file means
-  backup is not enrolled and is reported as optional `unknown`. A malformed or
-  stale status is a required failure.
-- C04 `backup-check` independently reads
-  `/var/lib/insta-nix/backup/check-status.json`; absent is optional `unknown`,
-  malformed/failed/stale or sampled (`full != true`) is required failure.
-- C04 `restore-drill` independently reads
-  `/var/lib/insta-nix/backup/restore-drill-status.json`; absent is optional
-  `unknown`, malformed/failed/stale is required failure. No live restore.
+- `backup` reads `/var/lib/insta-nix/backup/status.json`. A missing file means
+  backup is not set up, so it is optional `unknown`. A malformed or stale file
+  is a required failure.
+- `backup-check` reads
+  `/var/lib/insta-nix/backup/check-status.json`. A missing file is optional
+  `unknown`. A malformed, failed, stale, or sampled check (`full != true`) is a
+  required failure.
+- `restore-drill` reads
+  `/var/lib/insta-nix/backup/restore-drill-status.json`. A missing file is
+  optional `unknown`. A malformed or failed file is a required failure. It
+  never restores live data.
 - `gpu` reports available DRM render nodes.
 - `smart` runs `smartctl --scan` and `smartctl -H` without `sudo`. Permission
-  denial is reported as optional `unknown`, never as a pass.
+  denied is optional `unknown`, never a pass.
 
-No daemon, timer, or extra Waybar poller is installed by this task. Scheduled
-monitoring is added later by the drift/monitoring task, which reuses this
-report instead of starting a second monitor.
+This task does not install a daemon, timer, or extra Waybar poller. The later
+drift and monitoring task reuses this report instead of starting a second
+monitor.
 
-## Thresholds and fixtures
+## Settings
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DOCTOR_MIN_FREE_BYTES` | `5368709120` | minimum free bytes on `/` |
-| `DOCTOR_MIN_FREE_INODES` | `10000` | minimum free inodes on `/` |
-| `DOCTOR_BACKUP_MAX_AGE_HOURS` | `48` | maximum backup age |
-| `DOCTOR_BACKUP_CHECK_MAX_AGE_HOURS` | `192` | maximum full integrity-check age |
-| `DOCTOR_RESTORE_DRILL_MAX_AGE_HOURS` | `768` | maximum staged restore-drill age |
-| `DOCTOR_INCLUDE_IDENTIFIERS` | `0` | include hostnames, UUIDs, and mount sources |
-| `DOCTOR_ROOT` | empty | fixture root used by tests |
-| `DOCTOR_FSTAB` | `$DOCTOR_ROOT/etc/fstab` | policy file |
-| `DOCTOR_PROC_SWAPS` | `$DOCTOR_ROOT/proc/swaps` | swap table |
+| `DOCTOR_MIN_FREE_BYTES` | `5368709120` | Minimum free bytes on `/` |
+| `DOCTOR_MIN_FREE_INODES` | `10000` | Minimum free inodes on `/` |
+| `DOCTOR_BACKUP_MAX_AGE_HOURS` | `48` | Maximum backup age |
+| `DOCTOR_BACKUP_CHECK_MAX_AGE_HOURS` | `192` | Maximum age of a full integrity check |
+| `DOCTOR_RESTORE_DRILL_MAX_AGE_HOURS` | `768` | Maximum age of a staged restore drill |
+| `DOCTOR_INCLUDE_IDENTIFIERS` | `0` | Include hostnames, UUIDs, and mount sources |
+| `DOCTOR_ROOT` | empty | Fixture root used by tests |
+| `DOCTOR_FSTAB` | `$DOCTOR_ROOT/etc/fstab` | Policy file |
+| `DOCTOR_PROC_SWAPS` | `$DOCTOR_ROOT/proc/swaps` | Swap table |
 
-By default the report redacts the hostname, filesystem UUIDs, mount sources,
-and swap paths. Set `DOCTOR_INCLUDE_IDENTIFIERS=1` only for owner-local output;
-do not publish that output. Serial numbers are never collected or printed.
+## Privacy
 
-## Backup status contract
+By default, the report hides:
+
+- the hostname
+- filesystem UUIDs
+- mount sources
+- swap paths
+
+Set `DOCTOR_INCLUDE_IDENTIFIERS=1` only for output on your own machine. Do not
+publish that output. The script never collects or prints serial numbers.
+
+## Backup status file
 
 `/var/lib/insta-nix/backup/status.json` must contain an ISO-8601
 `last_success` timestamp:
@@ -104,8 +131,8 @@ do not publish that output. Serial numbers are never collected or printed.
 { "last_success": "2026-12-02T03:00:00Z" }
 ```
 
-The file is written by the backup task when backup enrollment exists. Until
-then the doctor reports `unknown` instead of a false green.
+The backup task writes this file after backup enrollment. Until then, the
+doctor reports `unknown` instead of a false green.
 
 ## Tests
 
@@ -113,8 +140,17 @@ then the doctor reports `unknown` instead of a false green.
 nix build --no-link --no-write-lock-file .#checks.x86_64-linux.shell-tests
 ```
 
-`tests/shell/doctor.bats` uses a fixture root and fake commands to cover a
-healthy `laptop`, `laptop-base` without GUI/toolchain requirements, missing
-Vault, wrong UUID, unavailable user bus, failed service, malformed command
-output, absent/malformed/stale backup, low disk space, SMART permission denial,
-redaction, and invalid CLI.
+`tests/shell/doctor.bats` uses a fixture root and fake commands. It covers:
+
+- a healthy `laptop`
+- `laptop-base` without GUI or toolchain requirements
+- a missing Vault
+- a wrong UUID
+- an unavailable user bus
+- a failed service
+- malformed command output
+- absent, malformed, or stale backup status
+- low disk space
+- SMART permission denied
+- redaction
+- an invalid command line

@@ -1,43 +1,45 @@
 # Documentation
 
-Tracked docs live here. Local-only notes go in `docs/internal/`, which is
-git-ignored.
+This folder holds the tracked documentation. Put local-only notes in
+`docs/internal/`, which Git ignores.
 
 ## Start here
 
-- [`guides/INSTALL.md`](./guides/INSTALL.md) — install NixOS from an existing
-  Linux.
-- [`guides/HOST_ONBOARDING.md`](./guides/HOST_ONBOARDING.md) — add a host.
-- [`automation/DOCTOR.md`](./automation/DOCTOR.md) — read-only health and
-  inventory report.
-- [`automation/SECRETS.md`](./automation/SECRETS.md) — runtime secrets,
-  enrollment, rotation, and recovery.
-- [`automation/BACKUP.md`](./automation/BACKUP.md) — disabled-by-default C02
-  Restic policy, scheduling, source allowlist, mount identity, status, recovery.
-- [`automation/APPLICATION-SNAPSHOTS.md`](./automation/APPLICATION-SNAPSHOTS.md) —
-  C03 application-consistent SQLite/Atomic Note/Screen Time/Flatpak staging.
-- [`automation/RETENTION-AND-RESTORE.md`](./automation/RETENTION-AND-RESTORE.md) —
-  C04 weekly full checks, monthly staged drills, tier-B retention, safe pruning.
-- [`automation/TODO.md`](./automation/TODO.md) — consolidated remaining work
-  after D04.
-- [`../modules/README.md`](../modules/README.md) — module ownership.
+| Topic | Document |
+|---|---|
+| Install NixOS from another Linux machine | [`guides/INSTALL.md`](./guides/INSTALL.md) |
+| Add a new host to the flake | [`guides/HOST_ONBOARDING.md`](./guides/HOST_ONBOARDING.md) |
+| Check machine health and inventory | [`automation/DOCTOR.md`](./automation/DOCTOR.md) |
+| Set up runtime secrets | [`automation/SECRETS.md`](./automation/SECRETS.md) |
+| Set up Restic backups | [`automation/BACKUP.md`](./automation/BACKUP.md) |
+| Understand backup snapshots | [`automation/APPLICATION-SNAPSHOTS.md`](./automation/APPLICATION-SNAPSHOTS.md) |
+| Understand retention and restore drills | [`automation/RETENTION-AND-RESTORE.md`](./automation/RETENTION-AND-RESTORE.md) |
+| See what work is left | [`automation/TODO.md`](./automation/TODO.md) |
+| Understand module ownership | [`../modules/README.md`](../modules/README.md) |
 
 ## Guides
 
-- [`guides/HARDWARE_BENCHMARK.md`](./guides/HARDWARE_BENCHMARK.md) — repeatable
-  CPU, GPU, storage, and LLM benchmarks.
-- [`guides/LOCAL_LLM.md`](./guides/LOCAL_LLM.md) — local LLM workflow on
-  laptop.
-- [`FLATPAK.md`](./FLATPAK.md) — Flatpak and non-nixpkgs package inventory.
-- [`DEVELOPER-TOOLS.md`](./DEVELOPER-TOOLS.md) — approved external uv/npm tool
-  reconciliation.
-- [`YAZI_USAGE.md`](./YAZI_USAGE.md) — Yazi keys and file-manager integrations.
-- [`ATOMIC_NOTE_USAGE.md`](./ATOMIC_NOTE_USAGE.md) — Waybar task queue.
-- Rofi apps and Screen Time — [upstream docs](https://github.com/WillGle/rofi-hub).
+| Topic | Document |
+|---|---|
+| CPU, GPU, storage, and LLM benchmarks | [`guides/HARDWARE_BENCHMARK.md`](./guides/HARDWARE_BENCHMARK.md) |
+| Run local LLMs on the laptop | [`guides/LOCAL_LLM.md`](./guides/LOCAL_LLM.md) |
+| Flatpak and other non-nixpkgs apps | [`FLATPAK.md`](./FLATPAK.md) |
+| External uv and npm tools | [`DEVELOPER-TOOLS.md`](./DEVELOPER-TOOLS.md) |
+| Yazi keys and features | [`YAZI_USAGE.md`](./YAZI_USAGE.md) |
+| Atomic Note task queue | [`ATOMIC_NOTE_USAGE.md`](./ATOMIC_NOTE_USAGE.md) |
+| Rofi apps and Screen Time | [Upstream docs](https://github.com/WillGle/rofi-hub) |
+
+## Reference
+
+| Topic | Document |
+|---|---|
+| Installation controller contract | [`automation/INSTALL-ORCHESTRATION.md`](./automation/INSTALL-ORCHESTRATION.md) |
+| Full task ledger and evidence | [`automation/STATUS.md`](./automation/STATUS.md) |
 
 ## Archive
 
-- [`archive/REMOTE_MIGRATION.md`](./archive/REMOTE_MIGRATION.md) — legacy remote
-  migration note.
+| Topic | Document |
+|---|---|
+| Old remote migration notes | [`archive/REMOTE_MIGRATION.md`](./archive/REMOTE_MIGRATION.md) |
 
-ROCm investigation notes are kept local-only and are not tracked.
+ROCm investigation notes are local-only and are not tracked.

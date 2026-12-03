@@ -1,34 +1,37 @@
 # Yazi usage
 
-Configured in `modules/cli/terminal.nix`. Core keys match Yazi 26.5.6 defaults;
-integrations such as zoxide, fzf, fd, and ripgrep are added by the module.
+Yazi is the terminal file manager. It is configured in
+`modules/cli/terminal.nix`.
 
-## Navigation
+The core keys match Yazi 26.5.6 defaults. The module adds integrations for
+zoxide, fzf, fd, and ripgrep.
+
+## Moving around
 
 | Key | Action |
 |---|---|
 | `k` / `↑` | Move up |
 | `j` / `↓` | Move down |
-| `h` / `←` | Parent directory |
-| `l` / `→` | Enter directory or open file |
-| `Enter` | Open file or enter directory |
-| `gg` / `G` | Top / bottom |
-| `gh` | Home directory |
+| `h` / `←` | Go to the parent folder |
+| `l` / `→` | Enter a folder or open a file |
+| `Enter` | Open a file or enter a folder |
+| `gg` / `G` | Go to the top / bottom |
+| `gh` | Go to your home folder |
 | `q` | Quit |
-| `~` | Help |
+| `~` | Show help |
 
-## Files
+## Working with files
 
 | Key | Action |
 |---|---|
-| `Space` | Select current file |
+| `Space` | Select the current file |
 | `v` | Visual selection mode |
 | `y` | Copy |
 | `x` | Cut |
 | `p` | Paste |
-| `d` | Delete (trash) |
+| `d` | Delete (move to trash) |
 | `r` | Rename |
-| `a` | Create file; end with `/` for a directory |
+| `a` | Create a file; end the name with `/` to create a folder |
 
 ## Search and jump
 
@@ -36,38 +39,39 @@ integrations such as zoxide, fzf, fd, and ripgrep are added by the module.
 |---|---|
 | `Z` | Jump with zoxide |
 | `z` | Fuzzy find with fzf |
-| `s` | Search filenames with fd |
-| `S` | Search contents with ripgrep |
-| `/` | Find next match in current listing |
-| `f` | Filter current listing |
-| `Ctrl+s` | Cancel search |
+| `s` | Search file names with fd |
+| `S` | Search file contents with ripgrep |
+| `/` | Find the next match in the current list |
+| `f` | Filter the current list |
+| `Ctrl+s` | Cancel a search |
 
 ## Behavior
 
 - Hidden files are shown by default.
-- Sort by modified time; directories stay on top.
+- Files are sorted by modified time, with folders on top.
 - Shell integration uses `fish`.
-- **Enter** on images, audio, and video uses `xdg-open` with the MIME defaults
-  from `modules/desktop/mime.nix`: Loupe, VLC, Tauon.
-- Yazi's default sends audio/video to `mpv`; `open.prepend_rules` in
+- **Enter** on an image, audio, or video file uses `xdg-open` with the MIME
+  defaults from `modules/desktop/mime.nix`: Loupe, VLC, and Tauon.
+- Yazi normally sends audio and video to `mpv`. `open.prepend_rules` in
   `modules/cli/terminal.nix` overrides that because `mpv` is not installed.
 
 ## Previews
 
-- Foot supports Sixel; Yazi detects terminal image support.
-- Images render up to 1000x1000.
-- `tasks.image_bound` is 40000x40000 and `tasks.image_alloc` is 2 GiB. These
-  limit dimensions and decode memory, not file size.
+- Foot supports Sixel, and Yazi detects terminal image support.
+- Images render up to 1000×1000.
+- `tasks.image_bound` is 40000×40000, and `tasks.image_alloc` is 2 GiB. These
+  limit image dimensions and decode memory, not file size.
 - RAW files use the `magick` previewer with libraw.
 
 ## Theme
 
-- Yazi's default flavor, with the accent color from `theme.colors.accent`.
-- Status bar shows file size (`linemode = size`).
-- Accent is fixed at rebuild time; wallpaper changes do not update Yazi at
-  runtime.
+- Yazi uses its default flavor with the accent color from
+  `theme.colors.accent`.
+- The status bar shows file size (`linemode = size`).
+- The accent color is fixed at rebuild time. Changing the wallpaper does not
+  update Yazi at runtime.
 
 ## Tips
 
-- `f` filters the current listing; `Ctrl+s` cancels a search.
-- On Foot, mouse scrolling and clicking work out of the box.
+- `f` filters the current list. `Ctrl+s` cancels a search.
+- In Foot, mouse scrolling and clicking work out of the box.

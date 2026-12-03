@@ -2,7 +2,7 @@
 
 **Mục tiêu.** Sway gốc là phiên duy nhất trong thế hệ desktop mới và là mặc định của SDDM. Giữ màn hình đăng nhập Astronaut, Weston và hình nền đăng nhập hiện tại. Thế hệ Hyprland vẫn dùng được từ boot menu.
 
-**Thiết kế.** NixOS sở hữu gói Sway, mục phiên SDDM, portal và systemd session target. Home Manager triển khai một cấu hình Sway và các helper cho người dùng. Dùng lại stack Rofi, Waybar và Matugen theo [kế hoạch port riêng](/home/will/goal.md).
+**Thiết kế.** NixOS sở hữu gói Sway, mục phiên SDDM, portal và systemd session target. Home Manager triển khai một cấu hình Sway và các helper cho người dùng. Dùng lại stack Rofi, Waybar và Matugen theo kế hoạch port riêng tại `/home/will/goal.md`.
 
 ## Làm trước trong khi phiên Hyprland vẫn chạy
 

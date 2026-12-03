@@ -1,14 +1,45 @@
-# Remote installation from NixOS Minimal Live
+# Install NixOS from the Minimal ISO
 
-## Quick manual runbook
+This guide installs a prebuilt, verified release from a controller machine. It
+uses the manual `install.sh` path, not the automated controller.
 
-This is the manual `install.sh` path, not the automated controller. Replace each
-`<...>` value, run the blocks in order, and stop on any error. Back up Vault and
-keep the release manifest SHA-256 available through a trusted channel.
+Replace every `<...>` value. Run the blocks in order. Stop on any error.
 
-### 1. Build the release (builder)
+The automated controller is documented in
+[`INSTALL-ORCHESTRATION.md`](../automation/INSTALL-ORCHESTRATION.md).
 
-From a clean checkout on a machine with a persistent Nix store:
+## Before you start
+
+You need:
+
+- An x86_64 UEFI NixOS Minimal ISO.
+- A recovery console that is separate from the target OS.
+- Ethernet on the laptop before booting the ISO.
+- A backup of Vault and any other data you need, on separate media.
+- A trusted channel for the release SHA-256.
+
+Check that you can read the backup before you change any partitions.
+
+Collect these values:
+
+| Value | Meaning |
+|---|---|
+| `<release-directory>` | Folder holding the prepared release. It must be new and outside the checkout. |
+| `<installer-checkout>` | Git checkout at the release revision |
+| `<sha256-of-SHA256SUMS>` | Hash printed by the builder |
+| `<disk-by-id>` | Whole-disk path under `/dev/disk/by-id/` |
+| `<disk-serial>` | Serial number of that disk |
+| `<root-ext4-uuid>` | Root filesystem UUID |
+| `<esp-fat-volume-uuid>` | ESP filesystem UUID |
+| `<vault-ext4-uuid>` | Vault filesystem UUID |
+
+Keep private keys and passwords out of the repository.
+
+## Quick runbook
+
+### 1. Build the release (on the builder)
+
+Use a clean checkout on a machine with a persistent Nix store.
 
 ```bash
 cd '<installer-checkout>'
@@ -18,13 +49,13 @@ bash install/prepare-release.sh "$revision" laptop-base "$release"
 sha256sum "$release/SHA256SUMS" | awk '{print $1}'
 ```
 
-The output directory must be new and outside the checkout. Save the printed
+The output folder must be new and outside the checkout. Save the printed
 SHA-256 for the Live session.
 
 ### 2. Set and check the Live values
 
-Boot the UEFI NixOS Minimal ISO. Stage the release on persistent storage that is
-not the target disk or `/mnt`, then set:
+Boot the UEFI NixOS Minimal ISO. Put the release on persistent storage that is
+not the target disk and not `/mnt`.
 
 ```bash
 release='<release-directory>'
@@ -44,7 +75,7 @@ vault_uuid='<vault-ext4-uuid>'
 ```
 
 The installer checkout must be the release revision. The UUIDs must match
-`release` lines 4-6. Use an absolute release path.
+lines 4–6 of the `release` file. Use an absolute release path.
 
 ### 3. Verify and preflight
 
@@ -54,12 +85,13 @@ sudo bash "$installer/install.sh" "$release" "$manifest_sha256" \
   --preflight "$disk_by_id" "$serial"
 ```
 
-`--check-bundle` checks the release files. `--preflight` is read-only and must
+`--check-bundle` checks the release files. `--preflight` is read-only. It must
 pass immediately before partitioning.
 
 ### 4. Prepare, mount, and install
 
-`--prepare-disk` erases the selected disk. Check `disk_by_id` and `serial` twice.
+> **Warning:** `--prepare-disk` erases the selected disk. Check `disk_by_id` and
+> `serial` twice.
 
 ```bash
 sudo bash "$installer/install.sh" "$release" "$manifest_sha256" \
@@ -74,9 +106,10 @@ sudo bash "$installer/install.sh" "$release" "$manifest_sha256" \
   --install-mounted "$disk_by_id" "$serial"
 ```
 
-Type `ERASE <disk-serial>` when prompted. This formats the OS disk only; Vault
-is not formatted. If root and ESP already exist, skip `--prepare-disk` and start
-with `mkdir`.
+Type `ERASE <disk-serial>` when prompted.
+
+This formats the OS disk only. Vault is not formatted. If root and ESP already
+exist, skip `--prepare-disk` and start with `mkdir`.
 
 ### 5. Save metadata, reboot, and verify
 
@@ -90,7 +123,7 @@ sudo reboot
 ```
 
 Remove the Live media and boot the installed disk. Confirm the new SSH host
-fingerprint on the console. Then reconnect and verify:
+fingerprint on the console, then reconnect:
 
 ```bash
 ssh -p 2222 '<admin-user>@<laptop-address>'
@@ -99,12 +132,14 @@ sudo bash /etc/nixos/install.sh /etc/nixos-release \
 ```
 
 `--verify` checks the booted closure, the `/`, `/boot`, and `/mnt/vault`
-mounts, and SSH. Check Vault data and confirm an older boot generation is
-selectable before deploying the full profile.
+mounts, and SSH.
 
-## Custom recovery image (under development)
+Check Vault data. Confirm that an older boot generation is still selectable
+before you deploy the full profile.
 
-The locked custom recovery image can be built without activating the host:
+## Recovery image (under development)
+
+You can build the locked recovery image without activating the host:
 
 ```bash
 nix build --no-link --no-update-lock-file --no-write-lock-file \
@@ -112,89 +147,122 @@ nix build --no-link --no-update-lock-file --no-write-lock-file \
 ```
 
 The recovery profile reads controller public keys from
-`hosts/laptop/ssh-keys.nix`. Until an owner-approved key is enrolled, remote
-login is unavailable. SSH accepts keys only for `recovery`; root and password
-login are disabled. Verify the newly generated SSH host fingerprint at the
-recovery console or through a previously trusted channel before connecting.
-The account has no blanket sudo access: privileged installation requires a
-separately authorized console procedure. The image does not install or format
-disks on boot. Its installer files are under `/iso`; `recovery-doctor` and
-`recovery-preflight` invoke their respective read-only checks.
+`hosts/laptop/ssh-keys.nix`. Remote login stays unavailable until an
+owner-approved key is enrolled.
+
+SSH accepts keys only for `recovery`. Root and password login are disabled.
+Verify the new SSH host fingerprint at the recovery console, or through a
+previously trusted channel, before connecting.
+
+The `recovery` account has no blanket `sudo` access. Privileged installation
+needs a separately authorized console procedure. The image does not install or
+format disks on boot. Its installer files are under `/iso`. `recovery-doctor`
+and `recovery-preflight` run their read-only checks.
 
 After building, compute the image SHA-256 and deliver it through an
-authenticated channel independent of the image download. A locally printed
-hash alone does not establish trust. Publication location, signing key, and
-trust anchor are still owner decisions. The ISO and its VM acceptance test
-remain under development; no physical boot is asserted by a build.
+authenticated channel that is independent of the image download. A hash printed
+locally does not establish trust. The publication location, signing key, and
+trust anchor are still owner decisions.
 
-The disposable test `tests/recovery-iso-test.sh` creates temporary SSH keys
-and virtual disks, builds a fixture image from a copy of tracked source, and
-boots it with and without networking. It requires KVM or QEMU emulation,
-substantial temporary storage, and loopback port 2242 (override with
-`D03_TEST_SSH_PORT`). It does not enroll a production key or publish an ISO.
+The ISO and its VM acceptance test are still under development. A build does
+not prove that the image boots on real hardware.
 
-Use an x86_64 UEFI NixOS Minimal ISO and a recovery console independent of
-the target OS. Connect the laptop to Ethernet before booting the ISO. Keep a
-backup of Vault and any system data you need on separate media. Confirm you
-can read the backup before changing partitions.
+The disposable test `tests/recovery-iso-test.sh`:
 
-## Prepare an install release on the builder
+- creates temporary SSH keys and virtual disks
+- builds a fixture image from a copy of tracked source
+- boots it with and without networking
+
+It needs KVM or QEMU emulation, a lot of temporary storage, and loopback port
+2242. Override the port with `D03_TEST_SSH_PORT`. It does not enroll a
+production key or publish an ISO.
+
+## Prepare an install release
 
 The `laptop-base` and `laptop` profiles share storage, hardware facts, boot
-configuration, networking and the SSH login. Put the controller's **public**
-SSH key in `hosts/laptop/ssh-keys.nix`. Check the filesystem IDs in
-`hosts/laptop/storage.nix` against the machine inventory and commit changes.
-The operator needs the whole-disk by-id name and serial for the OS SSD and the
-filesystem UUID for Vault. Keep private keys and passwords outside the repo.
+config, networking, and SSH login.
 
-From a clean checkout on a machine with a persistent Nix store:
+1. Put the controller's **public** SSH key in `hosts/laptop/ssh-keys.nix`.
+2. Check the filesystem IDs in `hosts/laptop/storage.nix` against the machine
+   inventory.
+3. Commit the changes.
+
+The operator needs:
+
+- the whole-disk by-id name and serial for the OS SSD
+- the filesystem UUID for Vault
+
+Build from a clean checkout on a machine with a persistent Nix store:
 
 ```bash
 revision=$(git rev-parse HEAD)
 bash install/prepare-release.sh "$revision" laptop-base "$PWD/../laptop-base-release"
 ```
 
-The builder evaluates the locked flake, checks the SSH key and builds the full
-closure. The output contains `closure.nar`, a Git bundle, mount bindings and
-`SHA256SUMS`. Save the SHA-256 printed for `SHA256SUMS` through a trusted channel.
-Keep the resulting release and the ISO checksum with the machine inventory.
+The builder evaluates the locked flake, checks the SSH key, and builds the full
+closure.
+
+The output contains:
+
+- `closure.nar`
+- a Git bundle
+- mount bindings
+- `SHA256SUMS`
+
+Save the printed SHA-256 for `SHA256SUMS` through a trusted channel. Keep the
+release and ISO checksum with the machine inventory.
+
 Prepare the full `laptop` release the same way if you need offline deployment.
 
-## Boot Minimal Live and verify the target
+## Boot the Live ISO and check the target
 
-Use the recovery console to boot the ISO and start temporary SSH with the
+Use the recovery console to boot the ISO. Start temporary SSH with the
 controller's public key in the Live user's authorized keys. Confirm the SSH
-host fingerprint via the console. Transfer the release and a checkout of the
-same installer revision over SSH or use separate media. Put the large release
-on persistent staging storage available in the Live environment, outside the
-target disk and outside `/mnt`. Check available space before transferring it.
+host fingerprint through the console.
+
+Transfer the release and a checkout of the same installer revision over SSH, or
+use separate media. Put the large release on persistent staging storage. It
+must be outside the target disk and outside `/mnt`. Check free space first.
 
 ```bash
 bash install.sh "$release" "$manifest_sha256" --check-bundle
 sudo bash install.sh "$release" "$manifest_sha256" --preflight "$disk_by_id" "$serial"
 ```
 
-Run the preflight immediately before partition changes. The installer reads
-the protected Vault UUID from the release. Stop on any mismatch. The script
-checks the selected disk and its descendants, including mounts, swap and
-device holders.
+Run preflight immediately before partition changes. The installer reads the
+protected Vault UUID from the release. Stop on any mismatch.
 
-If root and ESP are already prepared, mount the intended root at `/mnt`, its
-ESP at `/mnt/boot`, and the existing Vault at `/mnt/vault` before installing.
-For a clean install, create the GPT, ext4 root and FAT ESP using the following
-command. It asks you to type `ERASE` followed by the verified serial.
+The script checks:
+
+- the selected disk and its descendants
+- mounts
+- swap
+- device holders
+
+If root and ESP already exist, mount root at `/mnt`, its ESP at `/mnt/boot`,
+and the existing Vault at `/mnt/vault`. Then install.
+
+For a clean install, create the GPT, ext4 root, and FAT ESP with:
 
 ```bash
 sudo bash install.sh "$release" "$manifest_sha256" --prepare-disk "$disk_by_id" "$serial"
 ```
 
-For manual partitioning, give the new ext4 filesystem
-the provisioned UUID with `mkfs.ext4 -U`, and give the FAT ESP its provisioned
-volume ID with `mkfs.fat -i` (the UUID's eight hex digits without the hyphen).
-On a replacement host, assign new unique IDs and prepare a release containing
-those IDs before formatting. Keep the Vault disk out of the formatting
-operation; mount the existing Vault filesystem at `/mnt/vault` only for
-`--install-mounted`, as shown in the runbook above.
+It asks you to type `ERASE` followed by the verified serial.
+
+### Manual partitioning
+
+If you partition by hand:
+
+- Give the new ext4 filesystem the provisioned UUID with `mkfs.ext4 -U`.
+- Give the FAT ESP its provisioned volume ID with `mkfs.fat -i`. Use the
+  UUID's eight hex digits without the hyphen.
+
+On a replacement host, assign new unique IDs and prepare a release with those
+IDs before formatting.
+
+Keep the Vault disk out of the formatting step. Mount the existing Vault
+filesystem at `/mnt/vault` only for `--install-mounted`.
 
 ## Install and reconnect
 
@@ -206,81 +274,122 @@ sudo bash install.sh "$release" "$manifest_sha256" \
   --install-mounted "$disk_by_id" "$serial"
 ```
 
-The installer verifies the release and the mounted filesystem identities, then
-imports the closure directly into the target store. It preserves the release
-source as a Git checkout under `/etc/nixos` and uses the Live ISO's native
-`nixos-install`. The ISO's writable overlay does not hold the system closure.
-Set a local password for the administrative user via `nixos-enter` if needed
-for console login or password-based sudo. Reboot from the recovery console.
-Validate the new host fingerprint before accepting it on the controller.
+The installer:
 
-After logging in over SSH on port 2222, run verification with the same release
-manifest. In this mode only `release` and `SHA256SUMS` are needed:
+1. Verifies the release and mounted filesystem identities.
+2. Imports the closure directly into the target store.
+3. Keeps the release source as a Git checkout under `/etc/nixos`.
+4. Uses the Live ISO's native `nixos-install`.
+
+The ISO's writable overlay does not hold the system closure. Set a local
+password for the admin user with `nixos-enter` if you need console login or
+password-based `sudo`.
+
+Reboot from the recovery console. Validate the new host fingerprint before you
+accept it on the controller.
+
+After logging in over SSH on port 2222, verify the booted system with the same
+manifest. In this mode, only `release` and `SHA256SUMS` are needed:
 
 ```bash
 bash /etc/nixos/install.sh "$release_metadata_dir" "$manifest_sha256" --verify
 ```
 
-Check your Vault data and confirm an earlier boot generation can be selected
-from the console before deploying the full workstation profile. Deploy the
-full profile as a regular NixOS generation update. The base installation is
-in the boot menu after that update. Avoid formatting again during the update.
+Check Vault data. Confirm that an earlier boot generation can be selected from
+the console. Then deploy the full workstation profile as a normal NixOS
+generation update.
+
+The base installation remains in the boot menu after the update. Do not format
+again during the update.
 
 ## Development runtime
 
-The workstation profile includes C/C++, Python, Node.js and Rust tools. Use
-`nix develop` for project-specific libraries and compiler versions. To scope
-the native library search path to a foreign tool and its children, run
-`with-nix-runtime codex-lb`.
+The workstation profile includes C/C++, Python, Node.js, and Rust tools.
 
-## Regression checks
+- Use `nix develop` for project-specific libraries and compiler versions.
+- To scope the native library search path to one foreign tool and its children,
+  run `with-nix-runtime codex-lb`.
+
+## Release checks
 
 ```bash
 ./scripts/validate.sh
 ./scripts/validate-release.sh
 ```
 
-`validate-release.sh` is the single release gate. It runs the static checks,
-builds both laptop closures, executes both VM tests when `/dev/kvm` is
-available, and runs `scripts/release-smoke.sh` with the laptop closure's tools
-on `PATH`. The smoke suite exercises native-runtime loading, pip, Node, Rust,
-C++ compilation/linking and execution, plus Restic init, backup, integrity
-check, staged restore and byte comparison. Every required check must pass; a
-missing KVM device or an unavailable tool is reported as blocked and fails the
-gate instead of being skipped silently.
+`validate-release.sh` is the single release gate. It:
 
-The gate writes `release-validation.json` with per-check statuses. The optional
-hardware-only acceptance check remains `not-run` until the owner consents to
-testing the real machine. CI runs the same entrypoint and uploads that artifact.
+- runs the static checks
+- builds both laptop closures
+- runs both VM tests when `/dev/kvm` is available
+- runs `scripts/release-smoke.sh` with the laptop closure's tools on `PATH`
 
-The storage test boots UEFI guests with both attachment orders, exercises
-serial, mount, swap and protected-filesystem checks, and reads the Vault
-sentinel again after reboot. The installation fixture exercises formatting,
-offline closure import, UEFI boot and SSH authentication on disposable disks.
+The smoke suite tests:
+
+- native-runtime loading
+- pip
+- Node
+- Rust
+- C++ compile, link, and run
+- Restic init, backup, integrity check, staged restore, and byte comparison
+
+Every required check must pass. A missing KVM device or unavailable tool is
+reported as blocked and fails the gate. It is not skipped silently.
+
+The gate writes `release-validation.json` with one status per check. The
+optional hardware-only acceptance check stays `not-run` until the owner agrees
+to test the real machine. CI runs the same entrypoint and uploads that file.
+
+The storage test boots UEFI guests with both attachment orders. It exercises
+serial, mount, swap, and protected-filesystem checks. It reads the Vault
+sentinel again after reboot.
+
+The installation fixture tests formatting, offline closure import, UEFI boot,
+and SSH authentication on disposable disks.
+
 Boot the release ISO itself and confirm remote access on your hardware before
 publishing a release.
 
 ## Recover an existing installation
 
-From Minimal Live, mount the verified root and ESP as above. If the target
-store still contains the release, run
-`install.sh "$release" "$manifest_sha256" --repair-boot "$disk_by_id" "$serial"`
-as root. It verifies the same disk and re-registers the release and bootloader.
-Keep `release` and `SHA256SUMS` available even when the closure is retained only
-on-disk. If the store is missing or damaged, use the full release and
-`--install-mounted`. For a generation regression select the last good
-generation in systemd-boot, then use `nixos-rebuild switch --rollback` when
-appropriate. Capture hardware facts with `nixos-generate-config
---no-filesystems --show-hardware-config`, and review the generated module
-against `hosts/laptop/hardware.nix`. Keep storage policy in `storage.nix`.
+From Minimal Live, mount the verified root and ESP as above.
+
+If the target store still contains the release, run this as root:
+
+```bash
+install.sh "$release" "$manifest_sha256" --repair-boot "$disk_by_id" "$serial"
+```
+
+It verifies the same disk and re-registers the release and bootloader. Keep
+`release` and `SHA256SUMS` available even when the closure is kept only on
+disk.
+
+If the store is missing or damaged, use the full release with
+`--install-mounted`.
+
+For a generation regression:
+
+1. Select the last good generation in systemd-boot.
+2. Use `nixos-rebuild switch --rollback` when appropriate.
+
+Capture hardware facts with:
+
+```bash
+nixos-generate-config --no-filesystems --show-hardware-config
+```
+
+Review the generated module against `hosts/laptop/hardware.nix`. Keep storage
+policy in `storage.nix`.
 
 ## Back up and restore state
 
-Use a Restic repository on another machine or separate backup media. Create
-it with `restic init` after exporting `RESTIC_REPOSITORY` and
-`RESTIC_PASSWORD_FILE`. Store the password and credentials separately from
-the laptop and backup media. Before replacement, stop stateful applications
-or export their databases so that the captured files are consistent.
+Use a Restic repository on another machine or separate backup media. Create it
+with `restic init` after exporting `RESTIC_REPOSITORY` and
+`RESTIC_PASSWORD_FILE`.
+
+Store the password and credentials separately from the laptop and the backup
+media. Before replacement, stop stateful apps or export their databases so the
+files are consistent.
 
 ```bash
 bash install/data.sh backup "$HOME/Documents" "$HOME/.ssh" /mnt/vault/data
@@ -288,13 +397,21 @@ bash install/data.sh check
 bash install/data.sh restore "$snapshot_id" /path/to/new-restore-staging
 ```
 
-Choose application state and secret paths explicitly. Include service state
-or SSH host keys with a privileged backup when needed. Review the staged
-restore before moving data back or reusing old SSH host keys. Backups retain
-public and private SSH material only for paths passed to the script.
+Choose app state and secret paths explicitly. Include service state or SSH host
+keys with a privileged backup when needed. Review the staged restore before you
+move data back or reuse old SSH host keys.
 
-Vault ownership setup runs after the expected filesystem mounts. It creates
-`data` and `lmstudio-models` for the primary user. For NVMe temperature,
-percentage used, media errors and lifetime writes, run
-`sudo smartctl -a /dev/disk/by-id/<disk>` or `sudo nvme smart-log <device>`.
+Backups keep public and private SSH material only for the paths you pass to the
+script.
+
+Vault ownership setup runs after the expected filesystems are mounted. It
+creates `data` and `lmstudio-models` for the primary user.
+
+For NVMe temperature, percentage used, media errors, and lifetime writes:
+
+```bash
+sudo smartctl -a /dev/disk/by-id/<disk>
+sudo nvme smart-log <device>
+```
+
 The `smartd` journal records disk-health warnings.

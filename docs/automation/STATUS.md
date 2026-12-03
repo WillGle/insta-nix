@@ -5,6 +5,20 @@ consolidated in [`TODO.md`](./TODO.md). Update this file after each task. Never
 record secrets, credentials, private keys, full environment dumps, or
 host-specific identifiers here.
 
+## Quick summary
+
+- Tasks through D04 are complete at the implementation level.
+- Results are synthetic or VM-based unless a handoff record says otherwise.
+- Production secrets, backup, publishing, and physical installation are **not**
+  enabled.
+- D05 is the next task.
+- Owner decisions still pending: O01, O02, O03, O06, O07, O08, O09, and O10.
+- The task ledger shows current state. The handoff records hold the detailed
+  evidence.
+
+This file is an evidence log. It is intentionally detailed. For a short list of
+remaining work, read [`TODO.md`](./TODO.md).
+
 ## Baseline
 
 | Field | Value |
@@ -70,7 +84,7 @@ blocked until the owner confirms it.
 | O01 | Controller SSH public key and trusted host fingerprint policy; `hosts/laptop/ssh-keys.nix` is currently empty | PENDING - owner input | D03, D04, E02 |
 | O02 | Machine inventory: exact OS disk by-id + serial, Vault physical identity and filesystem UUID, root/ESP UUIDs | PENDING - owner input | D01, D03, D04, E02 |
 | O03 | Backup backend: external disk, NAS, or remote Restic repository plus independent recovery credentials | PARTIAL - owner selected a home NAS, but it is not online. C02 uses a disabled placeholder repository and refuses production activation until the owner supplies the real repository address and independent recovery credentials | C02, C04, D05 |
-| O04 | Backup retention: proposed daily backup, policy tier (daily/weekly/monthly), integrity-check interval, restore-drill interval | RESOLVED - **Mức B** approved by the owner: 7 daily / 4 weekly / 1 monthly; weekly integrity check; quarterly restore drill | C02, C04 |
+| O04 | Backup retention: proposed daily backup, policy tier (daily/weekly/monthly), integrity-check interval, restore-drill interval | RESOLVED - **Mức B** (Tier B) approved by the owner: 7 daily / 4 weekly / 1 monthly; weekly integrity check; quarterly restore drill | C02, C04 |
 | O05 | Secrets backend: sops-nix + age or agenix, with pinned-option verification | RESOLVED - **sops-nix + age** approved by the owner; implementation recorded in C01 | C01, C02, D02 |
 | O06 | Persistent builder/cache/artifact storage, limits, credentials, retention, and signing trust anchor | PENDING - owner input | D02, E01 |
 | O07 | Flatpak version policy: reconcile desired apps on stable branch, no unsolicited updates/removals, explicit update command | PENDING - owner approval | B01, B02 |

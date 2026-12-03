@@ -1,85 +1,108 @@
-# Flatpak and non-nixpkgs packages
+# Flatpak and non-nixpkgs apps
 
-Use this list to reinstall apps **not managed by NixOS/Home Manager**. Flatpak
-is mutable state: `nixos-rebuild switch` installs the Flatpak runtime but does
-not reinstall these apps.
+This page lists apps that are **not managed by NixOS or Home Manager**. You
+need it when you reinstall the machine.
+
+Flatpak is mutable state. `nixos-rebuild switch` installs the Flatpak runtime,
+but it does not reinstall these apps.
 
 The declarative source of truth is the typed inventory in
-`profiles/workstation.nix`, validated by
-`modules/applications/flatpak.nix`. That module is imported only by the
-workstation profile, so recovery and minimal systems do not inherit the
-desktop app set. The generated manifest is available at
-`/etc/insta-nix/flatpak/manifest.json`. Evaluation and build never install a
-Flatpak; reconciliation is a separate task.
+`profiles/workstation.nix`. `modules/applications/flatpak.nix` validates it.
+Only the workstation profile imports that module, so recovery and minimal
+systems do not get the desktop app set.
 
-## Reconciliation
+The generated manifest is at `/etc/insta-nix/flatpak/manifest.json`. Evaluation
+and build never install a Flatpak. Reconciliation is a separate step.
 
-`flatpak-reconcile` installs only the refs marked `enable = true` in the
-manifest, one scope at a time. It never uninstalls, never touches app data
-(`~/.var/app`), never runs `--unused`, and never updates an already-installed
-ref.
+## Reconcile apps
+
+`flatpak-reconcile` installs only refs marked `enable = true` in the manifest.
+It handles one scope at a time.
+
+It never:
+
+- uninstalls an app
+- touches app data in `~/.var/app`
+- runs `--unused`
+- updates an app that is already installed
 
 ```bash
-# Report only; never adds remotes or installs anything.
+# Show the plan. This does not add remotes or install anything.
 flatpak-reconcile --plan --user
 sudo flatpak-reconcile --plan --system
 
-# Apply missing approved refs for one scope.
+# Install missing approved refs for one scope.
 flatpak-reconcile --apply --user
 sudo flatpak-reconcile --apply --system
 
-# Read the last persisted result.
+# Read the last saved result.
 flatpak-reconcile --status --user
 sudo flatpak-reconcile --status --system
 ```
 
-Rules enforced by the reconciler:
+Rules:
 
-- `--user` or `--system` is required and never inferred. Running `--user` as
-  root is refused; user apps are managed by the owning user.
-- `--plan` lists missing remotes/refs and mismatches without mutating state.
-- A remote that exists with an unexpected URL stops the run before any change.
-- Only refs absent from the installation are installed. Existing unrelated
-  apps and their data are left alone.
-- Network operations use a bounded retry with exponential backoff (3 attempts,
-  5s initial delay, capped at 60s by default) and a per-scope lock prevents
-  concurrent runs.
+- You must pass `--user` or `--system`. The tool never guesses.
+- `--user` as root is refused. The owning user manages user apps.
+- `--plan` lists missing remotes and refs, plus mismatches, without changing
+  anything.
+- A remote with an unexpected URL stops the run before any change.
+- Only missing refs are installed. Existing unrelated apps and their data are
+  left alone.
+- Network operations retry 3 times. The first delay is 5 seconds, and the cap
+  is 60 seconds by default.
+- A per-scope lock stops two runs from overlapping.
+
+## Automatic runs
 
 Reconciliation runs outside activation:
 
-- System scope: `flatpak-reconcile-system.timer` runs
+- **System scope:** `flatpak-reconcile-system.timer` runs
   `flatpak-reconcile --system --apply` 3 minutes after boot and every 12 hours.
-- User scope: the Home Manager timer `flatpak-reconcile.timer` runs
+- **User scope:** the Home Manager timer `flatpak-reconcile.timer` runs
   `flatpak-reconcile --user --apply` 2 minutes after the user manager starts
-  and every 12 hours. It has an explicit `HOME` and `XDG_STATE_HOME` and never
+  and every 12 hours. It sets `HOME` and `XDG_STATE_HOME` explicitly and never
   uses `sudo`.
 
-Both are oneshot units with no `Restart=`, so an offline machine or failed
-network request is recorded in the status file but cannot fail a
+Both are oneshot units with no `Restart=`. If the machine is offline or a
+network request fails, the result is saved in the status file. It cannot fail
 `nixos-rebuild switch`, boot, or graphical login.
 
-Status is per scope:
+## Status files
+
+Status is stored per scope:
 
 - System: `/var/lib/insta-nix/flatpak/status.json`
 - User: `$XDG_STATE_HOME/insta-nix/flatpak/status.json`
 
-The JSON includes `result` (`ok`, `planned`, `blocked`, `mismatch`, `failed`,
-or `never-run`), `exit_code`, missing refs/remotes, mismatches, installed refs,
-and errors. Lock and status files are mode `0700`.
+The JSON contains:
+
+- `result`: `ok`, `planned`, `blocked`, `mismatch`, `failed`, or `never-run`
+- `exit_code`
+- missing refs and remotes
+- mismatches
+- installed refs
+- errors
+
+Lock and status files use mode `0700`.
+
+## Scope and versions
 
 - Flatpak is enabled system-wide in `modules/desktop/default.nix`.
-- User apps are installed in **user scope**; Signal uses **system scope**.
-  Scope is recorded per entry and is never inferred or changed automatically.
-- Versions recorded on **2026-11-11** unless noted; the `stable` branch updates
-  itself. Versions in the inventory are documentation only, not install pins.
-- Optional KiCad libraries are present but disabled until availability and a
-  compatible branch are verified.
+- User apps use **user scope**. Signal uses **system scope**.
+- Scope is recorded for each entry. It is never inferred or changed
+  automatically.
+- Versions were recorded on **2026-11-11** unless noted. The `stable` branch
+  updates itself. Versions in the inventory are documentation only, not install
+  pins.
+- The optional KiCad libraries are present but disabled until someone verifies
+  availability and a compatible branch.
 
 ## Apps
 
 | App | Flatpak ID | Scope | Version | Notes |
 |---|---|---|---|---|
-| Brave | `com.brave.Browser` | user | 1.99.55 | Default for HTTP/HTTPS |
+| Brave | `com.brave.Browser` | user | 1.99.55 | Default for HTTP and HTTPS |
 | Discord | `com.discordapp.Discord` | user | 1.0.168 | |
 | VS Code | `com.visualstudio.code` | user | 1.139.1 | |
 | Obsidian | `md.obsidian.Obsidian` | user | 1.15.0 | |
@@ -92,11 +115,10 @@ and errors. Lock and status files are mode `0700`.
 | OpenSCAD | `org.openscad.OpenSCAD` | user | 2021.01 | Current upstream stable |
 | Signal | `org.signal.Signal` | system | 8.34.0 | Separate install |
 
-## Reinstall
+## Manual reinstall
 
-The reconciler above performs steps 1-3 from the manifest. The manual commands
-below remain available for recovery or for adding an app that is not yet in the
-inventory.
+The reconciler runs steps 1–3 from the manifest. You can still use the manual
+commands below for recovery or for an app that is not in the inventory yet.
 
 ### 1. Add Flathub
 
@@ -108,7 +130,7 @@ sudo flatpak remote-add --if-not-exists --system \
   flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 ```
 
-### 2. User apps
+### 2. Install user apps
 
 ```bash
 flatpak install --user -y flathub \
@@ -125,15 +147,15 @@ flatpak install --user -y flathub \
   org.openscad.OpenSCAD
 ```
 
-### 3. Signal
+### 3. Install Signal
 
 ```bash
 sudo flatpak install --system -y flathub org.signal.Signal
 ```
 
-### 4. KiCad libraries
+### 4. Install KiCad libraries
 
-KiCad normally installs them. If missing:
+KiCad normally installs them. If they are missing:
 
 ```bash
 flatpak install --user -y flathub \
@@ -143,7 +165,7 @@ flatpak install --user -y flathub \
   org.kicad.KiCad.Library.Templates/x86_64/stable
 ```
 
-Check:
+Check them:
 
 ```bash
 flatpak list --user --runtime --columns=application,branch \
@@ -163,32 +185,35 @@ flatpak uninstall --unused --user
 sudo flatpak uninstall --unused --system
 ```
 
-Always pass `--user` or `--system`: both installations have a remote named
+Always pass `--user` or `--system`. Both installations have a remote named
 `flathub`, so Flatpak would otherwise ask which one to use.
 
 ## Data
 
-- User apps: `~/.var/app/<flatpak-id>`
-- User Flatpak: `~/.local/share/flatpak`
-- System Flatpak: `/var/lib/flatpak`
+| Data | Location |
+|---|---|
+| User app data | `~/.var/app/<flatpak-id>` |
+| User Flatpak install | `~/.local/share/flatpak` |
+| System Flatpak install | `/var/lib/flatpak` |
 
-`flatpak uninstall` keeps data in `~/.var/app`; use `--delete-data` only when
-you really want to remove it. Back up `~/.var/app` when moving machines.
+`flatpak uninstall` keeps data in `~/.var/app`. Use `--delete-data` only when
+you really want to remove it. Back up `~/.var/app` when you move to a new
+machine.
 
-## Non-nixpkgs packages managed by Nix
+## Apps managed by Nix
 
-These build from source/AppImage in the repo; `nixos-rebuild switch` installs
-them automatically:
+These build from source or an AppImage in this repo. `nixos-rebuild switch`
+installs them automatically:
 
 | Package | Source | Definition |
 |---|---|---|
 | `misterdownloadmanager` | Upstream AppImage | `pkgs/misterdownloadmanager` |
-| `lightworks-with-desktop` | Lightworks + desktop file/icon | `pkgs/lightworks` |
+| `lightworks-with-desktop` | Lightworks plus desktop file and icon | `pkgs/lightworks` |
 | `blueman` | nixpkgs, duplicate autostart removed | `pkgs/blueman` |
 | `fcitx5` | nixpkgs, duplicate autostart removed | `pkgs/fcitx5` |
 
-Tools in `~/.local/bin` created by uv/pip/npm or personal scripts are external
-user tooling and outside this file.
+Tools in `~/.local/bin` created by uv, pip, npm, or personal scripts are
+external user tools. This page does not cover them.
 
 ## Restore after reinstall
 
