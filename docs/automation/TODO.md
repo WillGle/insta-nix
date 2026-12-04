@@ -30,7 +30,7 @@ such as `flake.nix`, CI workflows, TODO and STATUS.
 allowed files, one acceptance check and a stop condition. The worker returns
 evidence or a blocker before receiving another assignment.
 
-**Goal:** close the 30 open work items in sections 1–9 and prove the 13
+**Goal:** close the 28 open work items in sections 1–9 and prove the 13
 completion criteria below. Counts are a snapshot from 2026-12-04, not a
 second checklist. A single item may include several requirements. Do not
 check it off until all of them have evidence.
@@ -196,10 +196,11 @@ Partial evidence for a constituent check must not close the whole criterion.
       controller-without-local-target-disk limitation.
 - [ ] Get owner-operated physical install, reboot, SSH reconnect, and
       Vault-sentinel acceptance.
-- [ ] Record evidence from a clean commit so the release report no longer says
-      `commit: dirty-or-unavailable`.
-- [ ] Rerun the full release gate and update the D04 acceptance record after
-      these changes.
+- [x] Record evidence from a clean commit so the release report no longer says
+      `commit: dirty-or-unavailable`. See the D04 clean full release gate record
+      in `STATUS.md`.
+- [x] Rerun the full release gate and update the D04 acceptance record after
+      these changes. See the D04 clean full release gate record in `STATUS.md`.
 
 ## 3. D02 verifier defect
 

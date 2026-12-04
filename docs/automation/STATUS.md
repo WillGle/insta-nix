@@ -16,6 +16,23 @@ host-specific identifiers here.
   release gate, VM execution, hosted CI or physical acceptance. The
   `validate-release.sh` gate, its VM checks and the owner gates remain open.
 
+## D04 clean full release gate
+
+- Scope: the clean-commit release report and full-gate rerun items only.
+- Verification: commit `a4071ea336d29c66c853af9ca0309f1885e6106a` passed
+  `./scripts/validate-release.sh --commit a4071ea336d29c66c853af9ca0309f1885e6106a
+  --results /tmp/opencode/release-a4071ea.json` with exit 0. The JSON report has
+  `overall: pass` and `commit: a4071ea...`; every required check passed:
+  static validation, both laptop closures, all five KVM VM tests, runtime
+  smoke, toolchain and Restic checks. Hardware owner acceptance is the only
+  `not-run` optional check.
+- The earlier run on `40a0cf0` exposed an `SC2015` shellcheck failure in the
+  packaged CLI's update evidence-path validation. The fix is commit `a4071ea`;
+  the full gate was then rerun on the clean tree.
+- Limits: this closes only the clean-commit report and full-gate rerun items.
+  Actual ISO plus release-builder installation E2E, production trust and
+  enrollment, hosted CI, and owner physical acceptance remain open.
+
 ## E02 acceptance matrix
 
 - Scope: the E02 acceptance-test checkbox only. The matrix below maps each
