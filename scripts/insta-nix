@@ -97,8 +97,9 @@ case "$command" in
     case "$1" in nixpkgs|nixpkgs-unstable|home-manager|rofi-hub) ;; *) die 'unsupported update input';; esac
     [[ "$2" == /* && "$3" == /* ]] || die 'candidate evidence paths must be absolute'
     [[ ! -e "$2" && ! -L "$2" && ! -e "$3" && ! -L "$3" ]] || die 'candidate evidence paths must be new'
-    old_path="$(realpath -m -- "$2")" && result_path="$(realpath -m -- "$3")" \
-      || die 'candidate evidence paths cannot be resolved'
+    if ! old_path="$(realpath -m -- "$2")" || ! result_path="$(realpath -m -- "$3")"; then
+      die 'candidate evidence paths cannot be resolved'
+    fi
     [[ "$old_path" != "$result_path" ]] || die 'candidate evidence paths must be distinct'
     cd -- "$repo"
     exec bash "$repo/scripts/prepare-update-candidate.sh" "$@" ;;
