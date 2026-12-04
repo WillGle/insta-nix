@@ -30,7 +30,7 @@ such as `flake.nix`, CI workflows, TODO and STATUS.
 allowed files, one acceptance check and a stop condition. The worker returns
 evidence or a blocker before receiving another assignment.
 
-**Goal:** close the 32 open work items in sections 1–9 and prove the 13
+**Goal:** close the 31 open work items in sections 1–9 and prove the 13
 completion criteria below. Counts are a snapshot from 2026-12-04, not a
 second checklist. A single item may include several requirements. Do not
 check it off until all of them have evidence.
@@ -264,10 +264,11 @@ Partial evidence for a constituent check must not close the whole criterion.
 - [x] Extend the A02 doctor and existing maintenance modules. Compare the
       desired stable revision with the active and booted closure and Git state.
       Distinguish a pending reboot from unauthorized drift.
-- [ ] Compare approved Flatpak and external-tool manifests without deleting
+- [x] Compare approved Flatpak and external-tool manifests without deleting
       unmanaged extras. Monitor backup age, storage capacity, failed units, and
       optionally SMART or power state from a bounded timer. Do not duplicate
-      Waybar polling.
+      Waybar polling. See the E03 bounded monitor execution record in
+      `STATUS.md`.
 - [ ] Protect the known-good generation and release artifacts from the existing
       weekly GC with an explicit approved GC root and retention plan. Do not
       disable GC globally. Test protection only on fixtures or VMs.

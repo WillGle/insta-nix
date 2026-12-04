@@ -16,6 +16,23 @@ host-specific identifiers here.
   release gate, VM execution, hosted CI or physical acceptance. The
   `validate-release.sh` gate, its VM checks and the owner gates remain open.
 
+## E03 bounded monitor execution
+
+- Scope: the second E03 TODO item. Added `tests/monitor-vm.nix` and the
+  `.#monitor-vm` flake output. The disposable VM enables the real
+  `insta-nix-health-monitor.service` with a fixture minimal-profile policy,
+  starts the unit, and requires a passing JSON report.
+- Verification: `nix build --no-link --no-update-lock-file
+  --no-write-lock-file .#monitor-vm` exited 0. The test asserts
+  `TimeoutStartSec=2min`, the hourly timer, and the healthy report. It then
+  injects a failed oneshot unit, asserts the monitor exits nonzero, resets the
+  failure, and asserts the next run passes again. Log:
+  `/tmp/opencode/monitor-vm-final.log`.
+- Limits: disposable VM with a fixture fstab and minimal profile; no real
+  backup, Vault, SMART, app drift, host activation or production monitoring was
+  exercised. The doctor's backup/capacity/failed-unit/app-comparison fixtures
+  remain the evidence for those checks.
+
 ## F02 optional destructive reinstall
 
 - Scope: the F02 optional real-destructive-reinstall item only.
@@ -590,9 +607,10 @@ The reconnect loop uses exponential backoff with equal jitter, an 8-second cap a
   limit; it logs the redacted doctor report locally and fails on detected failed
   checks. Doctor excludes the monitor's own previous failed unit to avoid a
   self-sustaining alarm. The 17 doctor Bats fixtures passed and Nix evaluation
-  with the timer enabled returned `hourly`. No service was activated; package
-  build, actual timer execution, notification delivery and offline VM acceptance
-  remain unverified. Optional unknown checks do not make the monitor fail.
+  with the timer enabled returned `hourly`. No service was activated on the
+  host; the later `.#monitor-vm` record covers package build and timer execution
+  in a disposable VM. Notification delivery and production monitoring remain
+  unverified. Optional unknown checks do not make the monitor fail.
 
 - E03 theme retention partial: theme publication now validates generation and
   previous/current symlinks under the existing lock, records the prior target,

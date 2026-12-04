@@ -354,6 +354,9 @@
         remote-install-storage-test = pkgs.testers.runNixOSTest ./tests/remote-install-storage.nix;
         release-builder-vm = pkgs.testers.runNixOSTest ./tests/release-builder-vm.nix;
         first-boot-vm = pkgs.testers.runNixOSTest ./tests/first-boot-vm.nix;
+        monitor-vm = pkgs.testers.runNixOSTest (
+          import ./tests/monitor-vm.nix { inherit pkgs home-manager; }
+        );
         deployment-watchdog-vm = pkgs.testers.runNixOSTest ./tests/deployment-watchdog-vm.nix;
         known-good-gc-vm = pkgs.testers.runNixOSTest ./tests/known-good-gc-vm.nix;
         vault-directories-vm = pkgs.testers.runNixOSTest ./tests/vault-directories-vm.nix;
