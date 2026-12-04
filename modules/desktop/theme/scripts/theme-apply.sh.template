@@ -9,6 +9,7 @@ MKTEMP_BIN="__MKTEMP_BIN__"
 MKDIR_BIN="__MKDIR_BIN__"
 MV_BIN="__MV_BIN__"
 LN_BIN="__LN_BIN__"
+READLINK_BIN="__READLINK_BIN__"
 RM_BIN="__RM_BIN__"
 CMP_BIN="__CMP_BIN__"
 SYSTEMCTL_BIN="__SYSTEMCTL_BIN__"
@@ -108,6 +109,8 @@ if ! "$FLOCK_BIN" -w 60 9; then
   log "another theme-apply run still holds $THEME_LOCK_FILE after 60s"
   exit 1
 fi
+
+__THEME_PUBLISH_GENERATION__
 
 # Stage on the same filesystem for atomic publication.
 STAGE_DIR="$("$MKTEMP_BIN" -d "$GENERATION_ROOT/.stage.XXXXXX")"
@@ -420,8 +423,10 @@ fi
 generation="generations/${STAGE_DIR##*/.stage.}"
 next_link="$STAGE_DIR/next"
 "$LN_BIN" -s "$generation" "$next_link"
-"$MV_BIN" -- "$STAGE_DIR" "$GENERATION_ROOT/$generation"
-"$MV_BIN" -Tf -- "$GENERATION_ROOT/$generation/next" "$THEME_GENERATED_DIR"
+if ! theme_publish "$GENERATION_ROOT" "$STAGE_DIR" "$generation"; then
+  log "unsafe or unavailable generation link; leaving the current theme intact"
+  exit 1
+fi
 store_selection
 
 # Reloads are best effort: committed files remain available if a service fails.

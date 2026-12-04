@@ -76,3 +76,9 @@ nix build --no-link --no-write-lock-file \
 ```
 
 Avoid `path:/etc/nixos`. It can copy ignored files into the Nix store.
+
+The generic `minimal` profile uses filesystem labels as placeholders. Treat
+these mounts as manual-only: independently identify the root and EFI devices
+and review the configuration before boot or installation. The labels are not
+an approved provisioning contract and must not be used to select or format a
+disk automatically.

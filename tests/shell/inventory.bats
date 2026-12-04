@@ -48,10 +48,10 @@ MOCK_EOF
   [[ "$output" == *"/dev/disk/by-id/"* ]]
 }
 
-@test "current Live media ancestry rejects the current root disk" {
+@test "Live media ancestry rejects a non-block target" {
   run bash "$INVENTORY_SH" check-live-ancestry /dev/null
   [ "$status" -eq 1 ]
-  [[ "$output" == *"current Live media"* ]]
+  [[ "$output" == *"cannot inspect target disk"* ]]
 }
 
 @test "bundle staging on the OS target is rejected" {

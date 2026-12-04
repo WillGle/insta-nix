@@ -306,7 +306,7 @@ in
         };
 
         insta-nix-restore-drill = lib.mkIf cfg.enable {
-          description = "C04 monthly explicit-ID staged restore drill";
+          description = "C04 explicit-ID staged restore drill";
           after = [
             "local-fs.target"
             "network-online.target"
@@ -392,7 +392,7 @@ in
         };
 
         insta-nix-restore-drill = lib.mkIf cfg.enable {
-          description = "C04 monthly staged restore drill";
+          description = "C04 staged restore drill";
           wantedBy = [ "timers.target" ];
           after = [ "local-fs.target" ];
           timerConfig = {

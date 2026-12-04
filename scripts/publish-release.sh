@@ -134,6 +134,23 @@ manifest_digest_copy="$(sha256sum "$tmp/SHA256SUMS" | awk '{print $1}')"
 [[ "$manifest_digest_copy" == "$manifest_digest" ]] || die 'copied manifest changed'
 (cd "$tmp" && sha256sum --check --strict SHA256SUMS) || die 'copied artifact verification failed'
 [[ -f "$tmp/SHA256SUMS.sig" && -f "$tmp/release.json" && -f "$tmp/release.json.sig" ]] || die 'incomplete signed artifact upload'
+# Revalidate the copied signed metadata and external report, not only the
+# checksum-listed artifacts: the source directory may have changed after the
+# first verification. The external trust anchor and original digest stay pinned.
+copy_verify_args=(--bundle "$tmp" --schema 1 --signed
+  --trust-anchor "$trust_anchor" --trust-anchor-sha256 "$trust_anchor_sha256"
+  --identity "$identity" --namespace "$namespace"
+  --expected-architecture "$expected_architecture" --manifest-digest "$manifest_digest")
+[[ -n "$expected_sha" ]] && copy_verify_args+=(--expected-sha "$expected_sha")
+[[ -n "$expected_tag" ]] && copy_verify_args+=(--expected-tag "$expected_tag")
+[[ -n "$expected_profile" ]] && copy_verify_args+=(--expected-profile "$expected_profile")
+"$script_dir/verify-release.sh" "${copy_verify_args[@]}"
+if find "$tmp" \( -iname '*.key' -o -iname '*.pem' -o -iname '*.agekey' -o -iname 'id_rsa' -o -iname 'id_ed25519' -o -iname '.env' -o -iname '*.secret' \) -print -quit | grep -q .; then
+  die 'copied release contains secret-like filenames'
+fi
+if grep -R -I -l -E 'BEGIN (OPENSSH|RSA|EC|PRIVATE) PRIVATE KEY|RESTIC_PASSWORD|AGE-SECRET-KEY' "$tmp" 2>/dev/null | grep -q .; then
+  die 'copied release contains secret-like material'
+fi
 # Marker is last; atomic rename follows only after all verification.
 printf 'schema=1\nrelease_id=%s\nmanifest_sha256=%s\n' "$release_id" "$manifest_digest" > "$tmp/PUBLISHED"
 # Rename while holding lock; do not remove any previous baseline.

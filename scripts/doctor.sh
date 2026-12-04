@@ -41,6 +41,8 @@ Environment:
   DOCTOR_BACKUP_CHECK_MAX_AGE_HOURS integrity-check freshness (default: 192)
   DOCTOR_RESTORE_DRILL_MAX_AGE_HOURS restore-drill freshness (default: 768)
   DOCTOR_INCLUDE_IDENTIFIERS  1 to include hostnames, UUIDs and serials
+  DOCTOR_DESIRED_RELEASE      owner-managed desired release JSON
+  DOCTOR_CHECKOUT             checkout to compare (default: /etc/nixos)
 EOF
 }
 
@@ -427,6 +429,83 @@ else
   fi
 fi
 
+# An owner-managed record supplies the expected immutable revision and closure.
+# This is a drift comparison, not release signature verification or approval.
+desired_release="${DOCTOR_DESIRED_RELEASE:-$root/etc/insta-nix/desired-release.json}"
+checkout="${DOCTOR_CHECKOUT:-$root/etc/nixos}"
+desired_system=""
+desired_revision=""
+if [[ ! -f "$desired_release" ]] || ! command -v jq >/dev/null 2>&1; then
+  add_check release-drift false unknown "desired release record or jq unavailable"
+  add_check checkout-drift false unknown "desired release record or jq unavailable"
+elif ! desired_system="$(jq -er 'select(type == "object" and keys == ["revision", "schema", "system"] and .schema == 1 and (.revision | type == "string" and test("^[0-9a-f]{40}$")) and (.system | type == "string" and test("^/nix/store/[a-z0-9]{32}-nixos-system-[^/[:space:]]+$"))) | .system' "$desired_release" 2>/dev/null)" ||
+     ! desired_revision="$(jq -er '.revision' "$desired_release" 2>/dev/null)"; then
+  add_check release-drift false unknown "desired release record is invalid"
+  add_check checkout-drift false unknown "desired release record is invalid"
+else
+  expected_real="$root$desired_system"
+  if (( ${#missing_paths[@]} > 0 )); then
+    add_check release-drift false unknown "system paths are unavailable"
+  elif [[ "$current_real" != "$expected_real" || "$requested_real" != "$expected_real" ]]; then
+    add_check release-drift false fail "active or requested system differs from desired release"
+  elif [[ "$booted_real" != "$expected_real" ]]; then
+    add_check release-drift false warn "desired release is active; reboot pending"
+  else
+    add_check release-drift false pass "active, booted and requested systems match desired release"
+  fi
+  if ! command -v git >/dev/null 2>&1 ||
+     ! checkout_revision="$(GIT_OPTIONAL_LOCKS=0 git -C "$checkout" rev-parse --verify HEAD 2>/dev/null)" ||
+     ! checkout_changes="$(GIT_OPTIONAL_LOCKS=0 git -C "$checkout" status --porcelain --untracked-files=normal 2>/dev/null)"; then
+    add_check checkout-drift false unknown "checkout is unavailable or unreadable"
+  elif [[ "$checkout_revision" != "$desired_revision" || -n "$checkout_changes" ]]; then
+    add_check checkout-drift false fail "checkout revision differs or checkout has changes"
+  else
+    add_check checkout-drift false pass "checkout is clean and matches desired revision"
+  fi
+fi
+
+# Reconciler plans compare manifests without changing packages or state. Each
+# scope is inspected only by its owning user; absence remains unknown.
+check_reconcile_plan() {
+  local name="$1" program="$2" scope="$3" output summary pattern
+  if ! command -v "$program" >/dev/null 2>&1 || ! command -v timeout >/dev/null 2>&1; then
+    add_check "$name" false unknown "reconciler unavailable"
+    return
+  fi
+  if [[ "$scope" == tools ]]; then
+    if ! output="$(timeout 60 "$program" --plan --read-only 2>/dev/null)"; then
+      add_check "$name" false unknown "reconciliation plan failed or timed out"
+      return
+    fi
+    pattern='^summary: installed=[0-9]+ missing=[0-9]+ mismatches=[0-9]+$'
+  else
+    if ! output="$(timeout 60 "$program" --plan --read-only "--$scope" 2>/dev/null)"; then
+      add_check "$name" false unknown "reconciliation plan failed or timed out"
+      return
+    fi
+    pattern='^summary: missing=[0-9]+ mismatches=[0-9]+ remote_missing=[0-9]+$'
+  fi
+  summary="$(printf '%s\n' "$output" | awk '/^summary: / { print; n++ } END { if (n != 1) exit 1 }')" || summary=""
+  if [[ ! "$summary" =~ $pattern ]]; then
+    add_check "$name" false unknown "reconciliation plan output is invalid"
+  elif [[ "$scope" == tools && "$summary" =~ ^summary:\ installed=[0-9]+\ missing=0\ mismatches=0$ ]] ||
+       [[ "$scope" != tools && "$summary" == 'summary: missing=0 mismatches=0 remote_missing=0' ]]; then
+    add_check "$name" false pass "approved manifest matches installed items"
+  else
+    add_check "$name" false fail "approved manifest has missing items or mismatches"
+  fi
+}
+
+if [[ "$(id -u)" == 0 ]]; then
+  check_reconcile_plan flatpak-system flatpak-reconcile system
+  add_check flatpak-user false unknown "user scope requires running doctor as the owner"
+  add_check external-tools false unknown "user scope requires running doctor as the owner"
+else
+  add_check flatpak-system false unknown "system scope requires a system assessment"
+  check_reconcile_plan flatpak-user flatpak-reconcile user
+  check_reconcile_plan external-tools developer-tools-reconcile tools
+fi
+
 # ------------------------------------------------------------- systemd
 
 failed_system=""
@@ -434,7 +513,8 @@ if ! command -v systemctl >/dev/null 2>&1; then
   add_check systemd-system true unknown "systemctl is unavailable"
 elif ! failed_system="$(systemctl --failed --no-legend --plain 2>/dev/null)"; then
   add_check systemd-system true unknown "system systemd state is unreadable"
-elif [[ -n "$failed_system" ]]; then
+elif [[ -n "$(printf '%s\n' "$failed_system" | awk '$1 != "insta-nix-health-monitor.service" && NF')" ]]; then
+  failed_system="$(printf '%s\n' "$failed_system" | awk '$1 != "insta-nix-health-monitor.service" && NF')"
   count="$(printf '%s\n' "$failed_system" | wc -l)"
   first="$(printf '%s\n' "$failed_system" | awk '{print $1}' | head -n3 | paste -sd ', ' -)"
   add_check systemd-system true fail "$count failed system unit(s): $first"

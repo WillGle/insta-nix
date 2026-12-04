@@ -110,6 +110,9 @@ write_manifest '[
   {"id":"com.brave.Browser","scope":"user","remote":"flathub","branch":"stable","kind":"app","enable":true,"commit":null,"version":null},
   {"id":"org.kicad.KiCad.Library.Symbols","scope":"user","remote":"flathub","branch":"stable","kind":"runtime","enable":false,"commit":null,"version":null}
 ]'
+run_expect 0 --plan --read-only --user --manifest "$manifest" --state-dir "$case_dir/readonly-state"
+[ ! -e "$case_dir/readonly-state" ] || die "read-only plan created state"
+run_expect 2 --apply --read-only --user --manifest "$manifest" --state-dir "$case_dir/readonly-state"
 run_expect 0 --plan --user --manifest "$manifest" --state-dir "$state_dir"
 assert_contains "$case_dir/stdout" "remote-missing: flathub"
 assert_contains "$case_dir/stdout" "missing: app:com.brave.Browser:stable"

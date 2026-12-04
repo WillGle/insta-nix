@@ -19,6 +19,22 @@ cd -- "$repo"
   die 'check out the requested revision first'
 [[ -z "$(git status --porcelain)" ]] || die 'release requires a clean checkout'
 git cat-file -e "$revision:flake.lock" || die 'revision has no flake.lock'
+
+# Validate the exact report that will be embedded before building artifacts.
+if [[ -n "${INSTA_NIX_VALIDATION_REPORT:-}" ]]; then
+  [[ -f "$INSTA_NIX_VALIDATION_REPORT" ]] || die 'validation report is unavailable'
+  validation_report_json="$(cat -- "$INSTA_NIX_VALIDATION_REPORT")"
+  printf '%s\n' "$validation_report_json" | PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$script_dir" python3 -c '
+import json, sys
+from orchestration_checks import _check_report
+report = json.load(sys.stdin)
+_check_report(report, sys.argv[1])
+if sys.argv[2] not in report["profiles"]:
+    raise ValueError("validation profile mismatch")
+' "$revision" "$host" || die 'invalid validation report'
+else
+  validation_report_json="$(jq -n --arg commit "$revision" '{schema:1, commit:$commit, overall:"not-run", checks:[]}')"
+fi
 mkdir -- "$output" || die 'release directory must be new'
 
 nix=(nix --extra-experimental-features 'nix-command flakes')
@@ -99,25 +115,7 @@ command -v jq >/dev/null 2>&1 || die 'jq is required'
 command -v ssh-keygen >/dev/null 2>&1 || die 'ssh-keygen is required'
 
 validation_report="$output/validation-report.json"
-if [[ -n "${INSTA_NIX_VALIDATION_REPORT:-}" ]]; then
-  [[ -f "${INSTA_NIX_VALIDATION_REPORT}" ]] || die 'validation report is unavailable'
-  cp -- "${INSTA_NIX_VALIDATION_REPORT}" "$validation_report"
-else
-  jq -n --arg commit "$revision" \
-    '{schema:1, commit:$commit, overall:"not-run", checks:[]}' > "$validation_report"
-fi
-validation_report_json="$(cat -- "$validation_report")"
-if [[ -n "${INSTA_NIX_VALIDATION_REPORT:-}" ]]; then
-  jq -e --arg host "$host" '
-    .schema == 1 and .commit == "'"$revision"'" and .overall == "pass" and
-    .architecture == "x86_64-linux" and
-    ((.profile == $host) or (.profiles | type == "array" and index($host) != null)) and
-    ([.checks[]? | select(.required == true and .status != "pass")] | length == 0)
-  ' <<< "$validation_report_json" >/dev/null || die 'invalid validation report'
-else
-  jq -e '.schema == 1 and .commit != "" and .overall == "not-run"' <<< "$validation_report_json" >/dev/null ||
-    die 'invalid validation report'
-fi
+printf '%s\n' "$validation_report_json" > "$validation_report"
 
 artifact_size=0
 for artifact in closure.nar source.bundle release inventory.json; do

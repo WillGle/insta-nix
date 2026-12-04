@@ -33,11 +33,13 @@ original_args=()
 
 if [[ "$mode" == "cleanup" ]]; then
   (( $# == 2 )) || die 'cleanup requires staging root and stage'
+  root_check="$(realpath -sm -- "$1")"
+  stage_check="$(realpath -sm -- "$2")"
+  [[ ! -L "$root_check" && ! -L "$stage_check" ]] || die 'refuse symlink staging cleanup'
   staging_root="$(realpath -m -- "$1")"
   stage="$(realpath -m -- "$2")"
   [[ "$stage" == "$staging_root"/run.* && "$stage" != "$staging_root" ]] ||
     die 'refuse cleanup outside an owned staging directory'
-  [[ ! -L "$2" && ! -L "$1" ]] || die 'refuse symlink staging cleanup'
   rm -rf -- "$stage"
   exit 0
 fi
@@ -82,6 +84,9 @@ command -v sqlite3 >/dev/null || die 'sqlite3 is required'
 command -v realpath >/dev/null || die 'realpath is required'
 
 applications_file="$(realpath -e -- "$applications_file")"
+# Strip trailing slashes without resolving symlinks before checking the root.
+staging_root_check="$(realpath -sm -- "$staging_root")"
+[[ ! -L "$staging_root_check" ]] || die 'staging root must not be a symlink'
 staging_root="$(realpath -m -- "$staging_root")"
 [[ "$staging_root" != / && "$staging_root" != /nix/store && "$staging_root" != /nix/store/* ]] ||
   die 'unsafe staging root'

@@ -46,3 +46,39 @@ jobs:
           path: release-validation.json
           if-no-files-found: error
           retention-days: 14
+
+  first-boot-vm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
+        with:
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+      - name: Run first-boot VM fixture
+        run: nix build --no-link --no-update-lock-file --no-write-lock-file .#first-boot-vm
+
+  deployment-watchdog-vm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
+        with:
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+      - name: Run deployment and storage safety VM fixtures
+        run: nix build --no-link --no-update-lock-file --no-write-lock-file .#deployment-watchdog-vm .#deployment-rollback-vm .#known-good-gc-vm .#vault-directories-vm
+
+  lifecycle-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
+        with:
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+      - name: Run aggregate lifecycle VMs
+        run: nix build --no-link --no-update-lock-file --no-write-lock-file .#lifecycle-e2e
+      - name: Boot the actual recovery ISO in UEFI
+        run: ./tests/recovery-iso-test.sh

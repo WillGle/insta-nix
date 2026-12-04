@@ -34,6 +34,40 @@ setup() {
   [[ "$output" == *"full Git commit SHA"* ]]
 }
 
+@test "release preparation rejects incomplete validation before creating artifacts" {
+  local repo="$BATS_TEST_TMPDIR/builder" revision
+  mkdir -p "$repo/install"
+  cp "$REPO_ROOT"/install/*.py "$REPO_ROOT/install/prepare-release.sh" "$repo/install/"
+  printf '{}\n' > "$repo/flake.lock"
+  git -C "$repo" init -q
+  git -C "$repo" add .
+  git -C "$repo" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture
+  revision="$(git -C "$repo" rev-parse HEAD)"
+  printf '{"schema":1,"commit":"%s","overall":"pass","architecture":"x86_64-linux","profiles":["laptop","laptop-base"],"checks":[]}\n' "$revision" > "$BATS_TEST_TMPDIR/report.json"
+  run env INSTA_NIX_VALIDATION_REPORT="$BATS_TEST_TMPDIR/report.json" bash "$repo/install/prepare-release.sh" "$revision" laptop "$BATS_TEST_TMPDIR/output"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"invalid validation report"* ]]
+  [ ! -e "$BATS_TEST_TMPDIR/output" ]
+  PYTHONPATH="$REPO_ROOT/install" PYTHONDONTWRITEBYTECODE=1 python3 - "$revision" > "$BATS_TEST_TMPDIR/report.json" <<'PY'
+import json, sys
+from orchestration_checks import REQUIRED_CHECKS
+json.dump({"schema": 1, "commit": sys.argv[1], "overall": "pass", "architecture": "x86_64-linux",
+           "profiles": ["laptop", "laptop-base"], "checks": [
+               {"id": name, "required": True, "status": "pass"} for name in sorted(REQUIRED_CHECKS)]}, sys.stdout)
+PY
+  run env INSTA_NIX_VALIDATION_REPORT="$BATS_TEST_TMPDIR/report.json" bash "$repo/install/prepare-release.sh" "$revision" minimal "$BATS_TEST_TMPDIR/wrong-host"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"invalid validation report"* ]]
+  [ ! -e "$BATS_TEST_TMPDIR/wrong-host" ]
+  mkdir "$BATS_TEST_TMPDIR/bin"
+  printf '#!%s\nprintf called > "$BATS_TEST_TMPDIR/nix-called"\nexit 42\n' "$(command -v bash)" > "$BATS_TEST_TMPDIR/bin/nix"
+  chmod +x "$BATS_TEST_TMPDIR/bin/nix"
+  export BATS_TEST_TMPDIR
+  run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" INSTA_NIX_VALIDATION_REPORT="$BATS_TEST_TMPDIR/report.json" bash "$repo/install/prepare-release.sh" "$revision" laptop "$BATS_TEST_TMPDIR/valid-output"
+  [ "$status" -eq 42 ]
+  [ -f "$BATS_TEST_TMPDIR/nix-called" ]
+}
+
 @test "remote install requires an independently obtained release digest" {
   run bash "$REPO_ROOT/install/install-release.sh" "$BATS_TEST_TMPDIR" main
   [ "$status" -eq 1 ]

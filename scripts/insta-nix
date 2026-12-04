@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Thin command dispatcher. Mutating operations require the outer --apply flag.
+set -euo pipefail
+repo="${INSTA_NIX_ROOT:-/etc/nixos}"
+usage() {
+  cat <<'USAGE'
+Usage: insta-nix COMMAND [--apply] [ARGS...]
+Commands: status, doctor, inventory, check, build, release, install, deploy,
+          rollback, update, backup, restore, sync
+Use --apply immediately after the command to perform an available write.
+Without --apply, mutating commands show a plan. Run the underlying tool's
+--help for its arguments; unavailable operations fail explicitly.
+USAGE
+}
+die() { printf 'insta-nix: %s\n' "$*" >&2; exit 2; }
+[[ $# -gt 0 ]] || { usage >&2; exit 2; }
+command="$1"; shift
+case "$command" in -h|--help|help) [[ $# -eq 0 ]] || die 'help takes no arguments'; usage; exit 0;; esac
+apply=0
+if [[ "${1:-}" == --apply ]]; then apply=1; shift; fi
+case "$command" in
+  status|doctor)
+    (( apply == 0 )) || die 'this command is read-only'
+    exec bash "$repo/scripts/doctor.sh" "$@" ;;
+  inventory)
+    (( apply == 0 && $# == 0 )) || die 'inventory takes no arguments'
+    exec lsblk --output NAME,TYPE,SIZE,MODEL,SERIAL,TRAN,MOUNTPOINTS ;;
+  check)
+    (( apply == 0 && $# == 0 )) || die 'check takes no arguments'
+    exec bash "$repo/scripts/validate.sh" ;;
+  build)
+    (( $# == 1 )) || die 'build requires a host profile'
+    [[ "$1" =~ ^[a-zA-Z0-9_-]+$ ]] || die 'invalid host profile'
+    if (( ! apply )); then printf 'Plan: build profile %s from %s\n' "$1" "$repo"; exit 0; fi
+    exec nix build --no-link --no-update-lock-file --no-write-lock-file "$repo#nixosConfigurations.$1.config.system.build.toplevel" ;;
+  release)
+    (( apply == 0 )) || die 'publication is not available through this command'
+    (( $# > 0 )) || die 'release requires verifier arguments'
+    exec bash "$repo/scripts/verify-release.sh" "$@" ;;
+  install)
+    if (( apply )); then
+      [[ $# -ge 1 ]] || die 'install --apply requires an orchestrator action'
+      case "$1" in --apply|--prepare|--mount|--install|--resume|--verify-boot) ;; *) die 'invalid orchestrator action';; esac
+      exec bash "$repo/install/orchestrate.sh" "$@"
+    fi
+    exec bash "$repo/install/orchestrate.sh" --plan "$@" ;;
+  deploy)
+    if (( apply )); then
+      controller="/run/current-system/sw/bin/insta-nix-deployment"
+      [[ "$(readlink -f -- "$controller")" == /nix/store/* ]] || die 'immutable deployment controller is unavailable'
+      exec "$controller" --apply "$@"
+    fi
+    exec python3 "$repo/install/deployment_cli.py" --plan "$@" ;;
+  rollback)
+    if (( ! apply )); then [[ $# -eq 0 ]] || die 'rollback plan takes no arguments'; printf '%s\n' 'Plan: request rollback through the controlled deployment interface.'; exit 0; fi
+    rollback_args=("$@")
+    contract=0; approval=0; state_dir=0
+    while (( $# )); do
+      case "$1" in
+        --contract|--approval|--state-dir)
+          [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || die "rollback --apply requires a value after $1"
+          case "$1" in --contract) contract=1;; --approval) approval=1;; --state-dir) state_dir=1;; esac
+          shift 2 ;;
+        --contract=*|--approval=*|--state-dir=*)
+          [[ -n "${1#*=}" ]] || die "rollback --apply requires a value after ${1%%=*}"
+          case "${1%%=*}" in --contract) contract=1;; --approval) approval=1;; --state-dir) state_dir=1;; esac
+          shift ;;
+        *) die "invalid rollback --apply argument: $1" ;;
+      esac
+    done
+    (( contract && approval && state_dir )) || die 'rollback --apply requires --contract, --approval and --state-dir'
+    controller="/run/current-system/sw/bin/insta-nix-deployment"
+    [[ "$(readlink -f -- "$controller")" == /nix/store/* ]] || die 'immutable deployment controller is unavailable'
+    exec "$controller" --rollback "${rollback_args[@]}" ;;
+  backup|restore)
+    if (( ! apply )); then
+      exec bash "$repo/install/data.sh" "$command" --plan "$@"
+    fi
+    exec bash "$repo/install/data.sh" "$command" "$@" ;;
+  sync)
+    [[ $# -ge 1 ]] || die 'sync requires flatpak-user, flatpak-system or tools'
+    kind="$1"; shift
+    if (( apply )); then mode=--apply; readonly_arg=(); else mode=--plan; readonly_arg=(--read-only); fi
+    case "$kind" in
+      flatpak-user) exec flatpak-reconcile "$mode" "${readonly_arg[@]}" --user "$@" ;;
+      flatpak-system) exec flatpak-reconcile "$mode" "${readonly_arg[@]}" --system "$@" ;;
+      tools) exec developer-tools-reconcile "$mode" "${readonly_arg[@]}" "$@" ;;
+      *) die 'unknown sync target' ;;
+    esac ;;
+  update)
+    if (( ! apply )); then
+      (( $# == 0 )) || die 'update plan takes no arguments'
+      printf '%s\n' 'Plan: prepare one dependency candidate and run validation in a clean checkout.'
+      exit 0
+    fi
+    (( $# == 3 )) || die 'update --apply requires INPUT OLD_LOCK RESULT_JSON'
+    case "$1" in nixpkgs|nixpkgs-unstable|home-manager|rofi-hub) ;; *) die 'unsupported update input';; esac
+    [[ "$2" == /* && "$3" == /* ]] || die 'candidate evidence paths must be absolute'
+    [[ ! -e "$2" && ! -L "$2" && ! -e "$3" && ! -L "$3" ]] || die 'candidate evidence paths must be new'
+    old_path="$(realpath -m -- "$2")" && result_path="$(realpath -m -- "$3")" \
+      || die 'candidate evidence paths cannot be resolved'
+    [[ "$old_path" != "$result_path" ]] || die 'candidate evidence paths must be distinct'
+    cd -- "$repo"
+    exec bash "$repo/scripts/prepare-update-candidate.sh" "$@" ;;
+  *) die "unknown command: $command" ;;
+esac

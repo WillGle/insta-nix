@@ -43,14 +43,7 @@ in
       actual="$(findmnt -nro MAJ:MIN --mountpoint /mnt/vault)"
       expected="$(lsblk -dnro MAJ:MIN -- ${config.fileSystems."/mnt/vault".device})"
       test -n "$expected" && test "$actual" = "$expected" || exit 1
-      test "$(stat -c %u /mnt/vault)" = 0
-      permissions="$(stat -c %a /mnt/vault)"
-      (( (8#$permissions & 022) == 0 ))
-      for name in data lmstudio-models; do
-        dir="/mnt/vault/$name"
-        test ! -L "$dir"
-        install -m 0750 -o ${config.primaryUser.username} -g users -d -- "$dir"
-      done
+      exec ${pkgs.bash}/bin/bash ${../../modules/system/storage/vault-directories.sh} /mnt/vault ${config.primaryUser.username}
     '';
   };
 

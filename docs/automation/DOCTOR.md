@@ -154,3 +154,34 @@ nix build --no-link --no-write-lock-file .#checks.x86_64-linux.shell-tests
 - SMART permission denied
 - redaction
 - an invalid command line
+
+## Desired release drift
+
+An owner-managed `/etc/insta-nix/desired-release.json` can enable read-only
+comparison with the expected release. Its exact fields are `schema` (integer
+`1`), `revision` (40 lowercase hexadecimal characters), and `system` (the
+expected `/nix/store/...-nixos-system-...` path). Provision the record through
+an approved process after independently verifying the release; doctor does not
+authenticate or create it. Missing or invalid records produce `unknown`.
+`release-drift` reports a pending reboot when the desired closure is active but
+the booted closure differs, and reports a failure when the active or requested
+closure differs. `checkout-drift` compares the checkout HEAD and dirty state to
+the desired revision. These checks are optional and do not change anything.
+`DOCTOR_DESIRED_RELEASE` and `DOCTOR_CHECKOUT` override the default paths.
+
+## Periodic monitoring
+
+`instaNix.monitor.enable = true` enables an hourly randomized systemd timer on
+profiles importing the maintenance module. The bounded, read-only doctor run
+writes its redacted report to the system journal; a failed check makes the
+oneshot service fail so the condition is visible locally even when offline.
+Unknown optional checks do not trigger a failure. Inspect with
+`systemctl status insta-nix-health-monitor.service` and
+`journalctl -u insta-nix-health-monitor.service`. The monitor does not send
+remote notifications or repair drift. It is disabled by default until enabled
+in configuration; no live activation is performed by editing the configuration.
+
+The app checks run the existing reconcilers with `--plan --read-only` in the
+current user's scope. Root checks system Flatpaks; a regular user checks user
+Flatpaks and external tools. Other scopes, failed plans and unavailable tools
+are `unknown`. Plans do not create status files or remove unmanaged extras.

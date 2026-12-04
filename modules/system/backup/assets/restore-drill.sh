@@ -16,7 +16,7 @@ command -v mktemp >/dev/null || die 'mktemp is required'
 [[ -f "$check_status" ]] || die 'integrity check status is absent'
 [[ "$(jq -er '.result' "$backup_status" 2>/dev/null || true)" == success ]] || die 'latest backup did not succeed'
 [[ "$(jq -er '.result' "$check_status" 2>/dev/null || true)" == success ]] || die 'latest integrity check did not succeed'
-[[ "$(jq -er '.full // true' "$check_status" 2>/dev/null || true)" == true ]] || die 'sampled check cannot authorize restore drill'
+jq -e '.full == true and .check_mode == "full-read-data"' "$check_status" >/dev/null 2>&1 || die 'full integrity check required to authorize restore drill'
 snapshot="$(jq -er '.last_success_snapshot // empty' "$backup_status" 2>/dev/null || true)"
 [[ "$snapshot" =~ ^[[:xdigit:]]{8,64}$ ]] || die 'no explicit successful snapshot ID'
 if [[ -n "$repository_id" ]]; then
@@ -26,9 +26,14 @@ if [[ -n "$repository_id" ]]; then
     die 'check repository identity mismatch'
 fi
 
-mkdir -p "$staging_root"
-chmod 0700 "$staging_root"
-[[ ! -L "$staging_root" ]] || die 'staging root must not be symlink'
+[[ "$staging_root" == /* ]] || die 'staging root must be absolute'
+staging_root_check="$(realpath -sm -- "$staging_root")"
+[[ ! -L "$staging_root_check" ]] || die 'staging root must not be symlink'
+canonical_root="$(realpath -m -- "$staging_root")"
+[[ "$canonical_root" != / && "$canonical_root" != /nix/store && "$canonical_root" != /nix/store/* ]] || die 'unsafe staging root'
+mkdir -p -- "$staging_root"
+[[ ! -L "$staging_root_check" ]] || die 'staging root must not be symlink'
+chmod 0700 -- "$staging_root"
 staging_root="$(realpath -e "$staging_root")"
 work="$(mktemp -d "$staging_root/drill.XXXXXX")"
 chmod 0700 "$work"

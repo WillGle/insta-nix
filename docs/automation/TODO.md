@@ -2,6 +2,9 @@
 
 Status: D04 passed disposable-VM acceptance on 2026-12-03 UTC.
 
+Hard rule for this goal and future repository changes: keep solutions simple;
+reuse existing interfaces and avoid unnecessary components or complexity.
+
 This is the single TODO for the work left before the full lifecycle is
 production-ready. It records required work and acceptance evidence. It does
 **not** authorize destructive operations, deployment, reboot, production
@@ -12,12 +15,154 @@ Resolve owner inputs from the [owner decisions in
 credentials, trust anchors, or policy approvals. Test destructive behavior only
 on disposable virtual disks.
 
+## Execution roadmap and navigation
+
+**Delegation for this goal:** OpenCode CLI DeepSeek (`opencode-go/deepseek-v4.1-flash#max`)
+owns at least 90% of the remaining work, including implementation, debugging,
+tests and evidence. Astra coordinates assignments and reviews completed major
+milestones. Up to 20 DeepSeek sessions may run concurrently. Each writable
+file has one owner. While a worker owns the whole checkout, additional workers
+may only review isolated read-only snapshots. Split write ownership explicitly
+before assigning another editor. One designated worker integrates shared files
+such as `flake.nix`, CI workflows, TODO and STATUS.
+
+**Assignment contract:** each assignment names one observable outcome, its
+allowed files, one acceptance check and a stop condition. The worker returns
+evidence or a blocker before receiving another assignment.
+
+**Goal:** close the 43 open work items in sections 1–9 and prove the 13
+completion criteria below. Counts are a snapshot from 2026-12-04, not a
+second checklist. A single item may include several requirements. Do not
+check it off until all of them have evidence.
+
+**Working rules:** the owner approved `/etc/nixos` and confirmed its current
+changes belong to this goal. Preserve staged, unstaged and untracked work.
+Keep solutions simple and use the existing interfaces. Batch related edits,
+then run the relevant check once; repeat only after a fix or new change. Never
+commit, publish, activate, reboot the host, read real secrets or format real
+disks without the applicable authorization. Do not recreate `goal.md`.
+
+**Start or resume:** read `AGENTS.md`, this roadmap and the newest entries at
+the top of `STATUS.md`. Run `git status --short` and `git diff --check`; do not
+clean or reset. If a command session is live, poll that exact session. If its
+handle is unavailable, inspect the recorded result file or Nix build output
+before retrying. Record failures and actual scope, not only successful output.
+An existing PASS on a dirty tree is useful development evidence, not evidence
+for a clean release revision. `nix flake check` evaluates VM package outputs;
+it does not by itself execute those VM packages.
+
+**Current starting point:** D05, E01–E03, F01 and F02 have partial
+implementations and fixture evidence. The recovery ISO fixture boots in UEFI
+and checks SSH and a sentinel, but the orchestration fixture in
+`tests/orchestration-e2e.nix` uses a marker ISO and a hand-built release.
+`install/prepare-release.sh` is the actual release builder. The E02 disconnect
+fixture uses loopback SSH and mocks Vault, GC-root and boot-entry checks.
+Hosted CI, production enrollment and owner physical acceptance are open.
+Read the newest `STATUS.md` entry for changes made after this snapshot.
+
+### Work sequence
+
+1. **Finish F01 and the current builder change (section 8).** Inspect
+   `scripts/insta-nix`, `install/data.sh`, `docs/automation/CLI.md` and
+   `tests/shell/insta-nix.bats`. Check every command's invalid arguments,
+   read-only default, `--apply` path and exit propagation, including real
+   packaged entrypoints on laptop and laptop-base. Verify `status --json` is
+   parseable and reports failures. Keep deployment-dependent claims open until
+   E02 is proven. For `install/prepare-release.sh`, exercise complete and
+   incomplete report handling with `tests/shell/install.bats` and the existing
+   orchestration report checks. A builder fixture that stops at a mocked Nix
+   command does not prove a full release build.
+
+2. **Close D05's independent gaps (section 1).** Follow the packaged
+   `modules/system/first-boot.nix` entrypoints and `install/first_boot_*.py`.
+   Compare each checkbox against `tests/first-boot-vm.nix` and the first-boot
+   fixture tests; fill missing cases in those existing fixtures. Verify retries,
+   ownership, restore conflicts, task markers and unavailable external
+   services. Use `nix build --no-link .#first-boot-vm` after the batch. Actual
+   secret enrollment, approved manifests, live Vault and owner-approved restore
+   remain separate production evidence. Integrate E02 only after step 4.
+
+3. **Complete D04/F02 integration (sections 2 and 9).** Reuse
+   `tests/recovery-iso-test.sh`, `tests/orchestration-e2e.nix`,
+   `tests/remote-install-e2e.nix` and the real builder rather than replacing
+   their checks with a marker. Add the requested `tests/lifecycle-e2e.nix`,
+   flake output and CI job when they exercise the combined path. In disposable
+   VMs use distinct virtual OS, Vault and staging disks; test both disk
+   attachment orders, pinned host identity, permitted and rejected SSH,
+   interruption/resume and sentinel survival. The builder requires a clean
+   fixture Git revision, fixture controller key, a passing fixture report and
+   staging on a different block device from the fixture target. Create signing
+   keys inside the fixture, never in the Nix store. Boot the actual recovery
+   profile ISO and verify the builder's actual output on the target. Exercise
+   tampering, wrong serial, protected disk, duplicate UUID and mounted/swap
+   targets before destructive calls. Record separately any remaining mocks,
+   loopback connections, fixture profiles or untested real hardware. Do not
+   mark this complete merely because individual fixtures pass.
+
+4. **Finish E02 then E03 (sections 6–7).** Trace
+   `install/deployment_*.py`, `modules/system/deployment-watchdog.nix`,
+   `tests/deployment-rollback-vm.nix`, `scripts/doctor.sh` and
+   `docs/automation/KNOWN-GOOD-RETENTION.md`. Use the existing journal and
+   watchdog. Test actual controller-to-target SSH loss, bounded expiry,
+   health failure, concurrent operations and verified rollback in a UEFI VM
+   with a usable previous boot entry. Keep user data and Vault sentinel
+   unchanged. Replace fixture mocks only where the VM can exercise the real
+   checks; state remaining mocks explicitly. Implement approved known-good GC
+   root creation/rotation and separate signed-artifact retention without
+   disabling GC. Complete drift, theme retention, failed-unit and offline
+   alert cases using existing doctor and maintenance fixtures. Production
+   controller, retention paths and alert destination require owner policy.
+
+5. **Finish E01 and production prerequisites (sections 4–5).** Inspect
+   `.github/workflows/dependency-updates.yml`,
+   `scripts/prepare-update-candidate.sh`, `scripts/create-update-pr.sh` and
+   their fixtures. Validate one-input lockfile-only candidates, follows,
+   duplicate/concurrency handling and failure/permission cases. A local mock
+   does not prove a token-created PR triggers hosted CI; obtain evidence from
+   an authorized hosted run without auto-merge or deployment. Resolve owner
+   inputs O01, O02, O03, O06, O07, O08, O09 and O10 in `STATUS.md`; O04 and
+   O05 are already decided. In particular, the selected NAS is not yet online
+   and needs its address, identity and independent recovery credentials.
+   Enroll backup, signing/trust, external artifact retention and recovery media
+   only after the necessary information and action authorization exist.
+
+6. **Run the complete lifecycle and reconcile evidence (section 9).** Extend
+   the combined fixture to cover first boot and repeat, network retry,
+   synthetic secrets, apps/tools, SQLite WAL backup, integrity check, staged
+   restore and collision, broken deployment, rollback and sentinel checks.
+   Record actual commands, outputs, revision, artifacts and fixture limits in
+   `STATUS.md`. Finish installation, backup, upgrade and recovery runbooks for
+   the scenarios listed in section 9. Reconcile each checkbox individually.
+
+7. **Final release and physical gates (completion criteria).** Run
+   `./scripts/validate.sh`, the affected named VM packages, and
+   `scripts/validate-release.sh --results PATH`. Inspect the JSON for every
+   required check and both profiles. Obtain a clean, immutable revision and
+   matching hosted CI evidence through the owner's release workflow; do not
+   infer permission to commit or promote. Bind the signed manifest and stable
+   tag to that revision and retain a known-good artifact outside the laptop.
+   Owner performs the documented physical acceptance. Record any unperformed
+   destructive reinstall as NOT RUN. Only then audit all 13 criteria below
+   against direct evidence and mark the goal complete.
+
+### Completion-criteria evidence map
+
+In the order listed below, the 13 criteria depend on: (1) step 7 release and
+external artifact; (2) steps 3 and 7 inventory and sentinel; (3) steps 3 and
+7 recovery ISO and pinned SSH; (4) step 3 interruption/resume and boot;
+(5) steps 2 and 6 workstation and idempotence; (6) steps 2 and 5 secret
+enrollment/recovery; (7) steps 5–6 enrolled backup and restore; (8) step 5
+validated hosted update candidates; (9) step 4 approved deployment and
+retention; (10) step 1 CLI acceptance; (11) step 7 exact-revision CI and VMs;
+(12) step 7 owner physical record; (13) `STATUS.md` evidence for each gate.
+Partial evidence for a constituent check must not close the whole criterion.
+
 ## 1. D05 — First boot provisioning and staged restore (next task)
 
-- [ ] Add versioned, atomic, retryable first-boot state to the existing
+- [x] Add versioned, atomic, retryable first-boot state to the existing
       profiles. Use systemd units and the implemented B02/B03/C01/C04
       interfaces. Do not use one large activation script.
-- [ ] Use a completion marker per task or manifest. Never mark a failed or
+- [x] Use a completion marker per task or manifest. Never mark a failed or
       partial operation done.
 - [ ] Verify the base, enroll secrets, verify Vault, deploy the approved
       generation, reconcile approved apps and tools in the correct user or
@@ -33,10 +178,10 @@ on disposable virtual disks.
 - [ ] Use documented service and application restore ordering. Report
       interactive login, OAuth, and MFA steps as pending owner actions. Do not
       bypass them.
-- [ ] Test a fresh VM user, repeated boot, failed network then retry, missing
+- [x] Test a fresh VM user, repeated boot, failed network then retry, missing
       credentials, absent Vault, missing snapshot, destination conflict,
       partial restore, wrong ownership, already-provisioned state, and a success
-      marker that is never set early.
+      marker that is never set early. See the D05 continuation in `STATUS.md`.
 - [ ] Acceptance: first boot converges safely and idempotently. Recoverable data
       is staged and verified before any approved restore.
 
@@ -58,10 +203,10 @@ on disposable virtual disks.
 
 ## 3. D02 verifier defect
 
-- [ ] Make `scripts/verify-release.sh` reject validation reports that omit any
-      required check. Add a regression fixture for the missing-check case.
-      D04's own report validation is strict, but this standalone verifier issue
-      is still open.
+- [x] Make `scripts/verify-release.sh` reject validation reports that omit any
+      required check. Signed synthetic regression fixtures cover missing,
+      duplicated and downgraded checks, missing profiles, and mismatched
+      signed versus external reports. See `STATUS.md` for validation evidence.
 
 ## 4. Production operations and publication
 
@@ -70,9 +215,8 @@ on disposable virtual disks.
       and independent recovery credentials. O04 and O05 are already resolved.
 - [ ] Complete production enrollment for C02–C04 backup, application snapshots,
       retention, integrity checks, and staged restore drills.
-- [ ] Reconcile the C04 restore-drill schedule with the approved O04 tier-B
-      policy of quarterly drills. Replace the older monthly default before
-      production.
+- [x] Reconcile the C04 restore-drill schedule with the approved O04 tier-B
+      policy of quarterly drills. Production enrollment remains pending.
 - [ ] Set up hosted CI for the exact promoted revision. Historical local
       validation does not prove the current release revision.
 - [ ] Complete D02/D03 production publication and recovery-media enrollment,
@@ -80,18 +224,20 @@ on disposable virtual disks.
 
 ## 5. E01 — Automated dependency update candidates
 
-- [ ] Add a scheduled or manually triggered update workflow, weekly by default.
+- [x] Add a scheduled or manually triggered update workflow, weekly by default.
       Cover `nixpkgs`, `nixpkgs-unstable`, `home-manager`, and `rofi-hub`.
       Include the required follows and compatibility constraints.
-- [ ] Prefer one input per candidate or pull request. Record old and new
+- [x] Prefer one input per candidate or pull request. Record old and new
       revisions. Change only the lockfile. Skip no-change updates. Avoid
       duplicate or concurrent jobs. Use least-privileged credentials.
 - [ ] Run the A01 validation gate on every candidate. Make sure token-created
       pull requests actually trigger it. Do not auto-merge, deploy, or create a
       stable tag. Provide manual dispatch for urgent security fixes.
-- [ ] Test dry-run, no-change, failed-update, conflicting-candidate,
+- [x] Test dry-run, no-change, failed-update, conflicting-candidate,
       failed-build, duplicate-PR, and permission paths. Do not create a real
-      pull request without owner approval.
+      pull request without owner approval. Local mock fixtures cover these
+      paths, including an existing remote candidate branch without an open PR;
+      no real push or pull request was used.
 
 ## 6. E02 — Controlled deployment and rollback
 
@@ -115,7 +261,7 @@ on disposable virtual disks.
 
 ## 7. E03 — Drift, retention, and operational monitoring
 
-- [ ] Extend the A02 doctor and existing maintenance modules. Compare the
+- [x] Extend the A02 doctor and existing maintenance modules. Compare the
       desired stable revision with the active and booted closure and Git state.
       Distinguish a pending reboot from unauthorized drift.
 - [ ] Compare approved Flatpak and external-tool manifests without deleting
@@ -137,15 +283,16 @@ on disposable virtual disks.
 
 ## 8. F01 — Unified CLI
 
-- [ ] Add a thin `insta-nix` CLI or packaged shell app over the implemented
+- [x] Add a thin `insta-nix` CLI or packaged shell app over the implemented
       interfaces. Keep `Makefile`, `install.sh`, release, and backup interfaces
       usable. Do not reimplement Nix, Restic, or Flatpak.
-- [ ] Provide `status`, `doctor`, `inventory`, `check`, `build`, `release`,
+- [x] Provide `status`, `doctor`, `inventory`, `check`, `build`, `release`,
       `install`, `deploy`, `rollback`, `update`, `backup`, `restore`, and
       `sync`. Plans and reads are the default. `--apply` is explicit. Status
       supports `--json`. Invalid options and subprocess failures return
-      meaningful nonzero exits.
-- [ ] Add no unnecessary background daemon or arbitrary shell-command input.
+      meaningful nonzero exits. See the F01 dispatcher acceptance record in
+      `STATUS.md`.
+- [x] Add no unnecessary background daemon or arbitrary shell-command input.
       Test help, unknown command, missing argument, dispatch, exit propagation,
       no mutation by default, and mocked privileged actions. Package it on both
       profiles as appropriate.
@@ -158,10 +305,10 @@ on disposable virtual disks.
       and release-preparation path where claimed, or separate synthetic and
       real coverage with explicit evidence. Keep fixture packages and data
       minimal.
-- [ ] Run the disposable UEFI lifecycle scenario. Create a clean OS disk and a
+- [x] Run the disposable UEFI lifecycle scenario. Create a clean OS disk and a
       separate Vault with sentinel data in both attachment orders. Boot the
       actual recovery ISO. Verify authorized SSH and denied unauthorized
-      access.
+      access. See the F02 recovery ISO attachment-orders record in `STATUS.md`.
 - [ ] Build a signed fixture release with the actual release builder and verify
       it on the target. A tampered release, wrong serial, protected disk,
       duplicate UUID, and mounted or swap target must all fail before
@@ -186,10 +333,12 @@ on disposable virtual disks.
       reconnect, the toolchain and native apps, suspend and resume, Bluetooth,
       external monitor hotplug, GPU and VAAPI recording, power profiles, theme
       switch and rollback, failed units, and the known-good boot entry.
-- [ ] A real destructive reinstall is optional and separately approved.
+- [x] A real destructive reinstall is optional and separately approved.
       Otherwise label the physical end-to-end install `NOT RUN`.
-- [ ] Write runbooks for normal deployment, failed deployment, blank SSD, lost
+      See the F02 optional destructive reinstall record in `STATUS.md`.
+- [x] Write runbooks for normal deployment, failed deployment, blank SSD, lost
       key, unavailable Vault, failed backup, failed boot, and manual recovery.
+      See the F02 runbook audit in `STATUS.md`.
 
 ## Completion criteria
 
@@ -230,10 +379,14 @@ MFA/OAuth. Do not weaken security to claim full automation.
 
 ## References
 
+### Handoff for the next session
+
+Follow [Execution roadmap and navigation](#execution-roadmap-and-navigation).
+The newest continuation at the top of `STATUS.md` overrides historical entries
+when describing current test state.
+
 - [`STATUS.md`](./STATUS.md) — authoritative task ledger, owner decisions, and
   evidence.
 - [`INSTALL-ORCHESTRATION.md`](./INSTALL-ORCHESTRATION.md) — D04 contract and
   acceptance record.
 - [`../README.md`](../README.md) — documentation index.
-- `goal.md` — local task specification (intentionally untracked) and overall
-  Definition of Done.

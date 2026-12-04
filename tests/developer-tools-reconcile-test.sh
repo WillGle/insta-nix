@@ -144,6 +144,9 @@ npm_tool='[{"name":"cli","manager":"npm","package":"@fixture/cli","version":"3.3
 # 1. An empty manifest plans and applies without any package-manager activity.
 new_case empty-plan
 write_manifest '[]'
+run_expect 0 --plan --read-only --manifest "$manifest" --state-dir "$case_dir/readonly-state" --prefix "$prefix"
+[ ! -e "$case_dir/readonly-state" ] || die "read-only plan created state"
+run_expect 2 --apply --read-only --manifest "$manifest" --state-dir "$case_dir/readonly-state" --prefix "$prefix"
 run_expect 0 --plan --manifest "$manifest" --state-dir "$state_dir" --prefix "$prefix"
 assert_contains "$case_dir/stdout" "tools: 0"
 assert_eq "$(status_field '.result')" "in-sync" "empty plan status"

@@ -134,6 +134,7 @@ let
     NOTIFY_SEND_BIN = "${pkgs.libnotify}/bin/notify-send";
     # Share image detection between theme-apply and wallpaper.
     IS_SUPPORTED_IMAGE = builtins.readFile ./lib/is-supported-image.sh;
+    THEME_PUBLISH_GENERATION = builtins.readFile ./lib/publish-generation.sh;
   };
 
   placeholder = name: "__${name}__";

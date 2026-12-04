@@ -167,6 +167,9 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   timer.timerConfig.OnCalendar == "daily"
 ) "daily proposed schedule must be preserved";
+assert lib.assertMsg (
+  enabled.config.systemd.timers.insta-nix-restore-drill.timerConfig.OnCalendar == "quarterly"
+) "restore drill must follow the approved quarterly policy";
 assert lib.assertMsg (lib.hasInfix "--optional-source" service.serviceConfig.ExecStart)
   "optional sources must be passed separately";
 assert lib.assertMsg (

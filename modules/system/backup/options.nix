@@ -508,7 +508,7 @@ in
 
     restoreDrillSchedule = mkOption {
       type = types.str;
-      default = "monthly";
+      default = "quarterly";
       description = "C04 staged restore-drill OnCalendar; no live restore.";
     };
 

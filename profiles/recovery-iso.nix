@@ -40,6 +40,7 @@ in
     git
     restic
     coreutils
+    gnused
     util-linux
     e2fsprogs
     dosfstools
@@ -57,6 +58,9 @@ in
     '')
     (writeShellScriptBin "recovery-preflight" ''
       exec ${bash}/bin/bash /iso/install/preflight.sh "$@"
+    '')
+    (writeShellScriptBin "insta-nix-bootstrap" ''
+      exec ${bash}/bin/bash /iso/install.sh --menu
     '')
   ];
 

@@ -43,6 +43,7 @@ let
         };
         users.users.root.openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
         environment.etc."fixture-ssh-key".source = keys.snakeOilEd25519PrivateKey;
+        environment.systemPackages = [ pkgs.jq ];
         system.extraDependencies = [ installer ];
         documentation.enable = false;
         system.stateVersion = "25.11";
@@ -175,7 +176,7 @@ in
         "mount /dev/disk/by-id/virtio-vault-test /mnt/vault",
         f"{setup} --install-mounted {disk} install-test",
         "mkdir -p /mnt/etc/fixture-release",
-        "cp /run/release-stage/{release,SHA256SUMS,digest} /mnt/etc/fixture-release/",
+        "cp /run/release-stage/{release,inventory.json,SHA256SUMS,digest} /mnt/etc/fixture-release/",
         "git -C /mnt/etc/nixos rev-parse --is-inside-work-tree",
         rf"efibootmgr --create-only -d {disk} -p 1 -L InstaNixFixture -l '\EFI\BOOT\BOOTX64.EFI'",
         "efibootmgr --bootnext $(efibootmgr | grep InstaNixFixture | cut -c5-8)",

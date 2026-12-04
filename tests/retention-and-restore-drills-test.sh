@@ -5,6 +5,7 @@
 set -euo pipefail
 
 DATA_SH="${DATA_SH:?DATA_SH is required}"
+RESTORE_DRILL="${RESTORE_DRILL:?RESTORE_DRILL is required}"
 fail() { printf 'c04-test: %s\n' "$*" >&2; exit 1; }
 note() { printf 'ok: %s\n' "$*"; }
 
@@ -75,6 +76,29 @@ CHECK_LAST_SUCCESS="$(jq -er '.last_success' "$CHECK_STATUS")"
 BACKUP_LAST_SUCCESS="$(jq -er '.last_success' "$BACKUP_STATUS")"
 [[ -n "$CHECK_LAST_SUCCESS" && -n "$BACKUP_LAST_SUCCESS" ]] || fail 'independent status'
 note 'weekly full integrity check status independent from backup status'
+
+# The scheduled wrapper must reject sampled or incomplete checks and must not
+# change permissions through a staging-root symlink.
+jq '.full = false' "$CHECK_STATUS" >"$WORK/sampled.json"
+jq 'del(.full)' "$CHECK_STATUS" >"$WORK/missing-full.json"
+mkdir "$WORK/drill-target"
+chmod 0755 "$WORK/drill-target"
+ln -s "$WORK/drill-target" "$WORK/drill-link"
+for check_file in "$WORK/sampled.json" "$WORK/missing-full.json"; do
+  if INSTA_NIX_BACKUP_CHECK_STATUS="$check_file" INSTA_NIX_RESTORE_DRILL_STAGING_ROOT="$WORK/drill-target" bash "$RESTORE_DRILL" >/dev/null 2>&1; then
+    fail 'incomplete integrity check authorized scheduled drill'
+  fi
+done
+if INSTA_NIX_RESTORE_DRILL_STAGING_ROOT="$WORK/drill-link" bash "$RESTORE_DRILL" >/dev/null 2>&1; then
+  fail 'symlink staging root accepted by scheduled drill'
+fi
+if INSTA_NIX_RESTORE_DRILL_STAGING_ROOT="$WORK/drill-link/" bash "$RESTORE_DRILL" >/dev/null 2>&1; then
+  fail 'symlink staging root with trailing slash accepted by scheduled drill'
+fi
+if INSTA_NIX_RESTORE_DRILL_STAGING_ROOT=/ bash "$RESTORE_DRILL" >/dev/null 2>&1; then
+  fail 'filesystem root accepted by scheduled drill'
+fi
+[[ "$(stat -c %a "$WORK/drill-target")" == 755 ]] || fail 'drill symlink target permissions changed'
 
 # Retention dry-run is verified against actual restic 0.18.1 semantics.
 BEFORE_PLAN="$(restic --password-file "$PASSWORD" snapshots --json | jq 'length')"

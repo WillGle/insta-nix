@@ -65,81 +65,144 @@ let
         system.stateVersion = "25.11";
       }
     )).config.system.build.toplevel;
-  isoMarker = pkgs.runCommand "fixture.iso" { nativeBuildInputs = [ pkgs.xorriso ]; } ''
-    mkdir contents
-    touch contents/fixture
-    xorriso -as mkisofs -o "$out" contents
-  '';
-  makeFixture = pkgs.writeShellScript "make-remote-install-fixture" ''
-        set -euo pipefail
-        mkdir -p /run/release-stage /iso /mnt
-        mkfs.ext4 -F /dev/disk/by-id/virtio-staging-test
-        mount /dev/disk/by-id/virtio-staging-test /run/release-stage
-        mount -o loop,ro "$1" /iso
-        cd /run/release-stage
-        git init --quiet source
-        echo fixture > source/README
-        cp ${../install.sh} source/install.sh
-        cp -R ${installer} source/install
-        git -C source add README
-        git -C source add install.sh install
-        git -C source -c user.name=fixture -c user.email=fixture@example.invalid commit --quiet -m fixture
-        git -C source bundle create "$PWD/source.bundle" HEAD
-        revision="$(git -C source rev-parse HEAD)"
-        printf '%s\n' "$revision" laptop-base "${target}" \
-          "/dev/disk/by-uuid/${rootUuid}" "/dev/disk/by-uuid/${bootUuid}" "/dev/disk/by-uuid/${vaultUuid}" > release
-        cat > inventory.json <<'JSON'
+  # The actual D03 recovery profile. It is mounted (not booted) here so the
+  # install/verifier code used by this test is the bytes shipped on the ISO;
+  # tests/recovery-iso-test.sh separately boots this profile in UEFI.
+  recoveryIso =
+    (pkgs.nixos {
+      imports = [ ../profiles/recovery-iso.nix ];
+    }).config.system.build.isoImage;
+  makeRelease = pkgs.writeShellScript "make-real-install-release" ''
+    set -euo pipefail
+    mkdir -p /iso /mnt /run/release-stage
+    iso="$(find ${recoveryIso} -type f -name '*.iso' -print -quit)"
+    mount -o loop,ro "$iso" /iso
+    mkfs.ext4 -F /dev/disk/by-id/virtio-staging-test
+    mount /dev/disk/by-id/virtio-staging-test /run/release-stage
+    repo=/run/builder-repo
+    rm -rf "$repo"
+    mkdir -p "$repo/install" "$repo/scripts"
+    cp ${../install.sh} "$repo/install.sh"
+    cp -R ${installer}/. "$repo/install/"
+    cp ${../scripts/verify-release.sh} "$repo/scripts/verify-release.sh"
+    cat > "$repo/flake.nix" <<'EOF'
     {
-      "schemaVersion": 1,
-      "kind": "insta-nix-inventory-sidecar",
-      "inventory": {
-        "schemaVersion": 1,
-        "hostId": "laptop",
-        "profile": "laptop",
-        "architecture": "x86_64-linux",
-        "os": { "wholeDiskById": "/dev/disk/by-id/virtio-install-test", "serial": "install-test" },
-        "rootFsUuid": "${rootUuid}",
-        "rootFs": { "device": "/dev/disk/by-uuid/${rootUuid}", "uuid": "${rootUuid}", "fsType": "ext4", "mountPoint": "/", "parentById": "/dev/disk/by-id/virtio-install-test-part2" },
-        "espFatVolumeUuid": "${bootUuid}",
-        "esp": { "device": "/dev/disk/by-uuid/${bootUuid}", "uuid": "${bootUuid}", "fsType": "vfat", "mountPoint": "/boot", "parentById": "/dev/disk/by-id/virtio-install-test-part1" },
-        "vaultFsUuid": "${vaultUuid}",
-        "vault": { "physicalById": "/dev/disk/by-id/virtio-vault-test", "serial": "vault-test", "device": "/dev/disk/by-uuid/${vaultUuid}", "uuid": "${vaultUuid}", "fsType": "ext4", "mountPoint": "/mnt/vault", "parentById": "/dev/disk/by-id/virtio-vault-test" },
-        "controller": { "publicKeyReference": "tests/remote-install-e2e.nix", "keyIncluded": false },
-        "networkBootstrap": { "ethernetDhcp": true, "separateWifiBootstrap": true, "wifiBootstrapIncludesSecrets": false, "unauthenticated": false, "hostIdentityRequired": true },
-        "expectedFilesystems": [],
-        "noAutomaticDiskMutation": true,
-        "revalidateBeforeDiskMutation": true
-      },
-      "identity": {
-        "schemaVersion": 1,
-        "hostId": "laptop",
-        "profile": "laptop",
-        "architecture": "x86_64-linux",
-        "osWholeDiskById": "/dev/disk/by-id/virtio-install-test",
-        "osSerial": "install-test",
-        "rootFsUuid": "${rootUuid}",
-        "espFatVolumeUuid": "${bootUuid}",
-        "vaultPhysicalById": "/dev/disk/by-id/virtio-vault-test",
-        "vaultSerial": "vault-test",
-        "vaultFsUuid": "${vaultUuid}"
-      }
+      outputs = { self }: {
+        nixosConfigurations.laptop-base.config = {
+          primaryUser.username = "operator";
+          services.openssh.enable = true;
+          users.users.operator.openssh.authorizedKeys.keys = [ "${keys.snakeOilEd25519PublicKey}" ];
+          system.build.toplevel =
+            builtins.appendContext "${target}" { "${target}".path = true; };
+          instaNix.inventory = {
+            schemaVersion = 1;
+            schema = 1;
+            hostId = "laptop";
+            profile = "laptop";
+            architecture = "x86_64-linux";
+            os = {
+              wholeDiskById = "/dev/disk/by-id/virtio-install-test";
+              wholeDiskType = "virtio";
+              serial = "install-test";
+            };
+            rootFsUuid = "${rootUuid}";
+            rootFs = {
+              device = "/dev/disk/by-uuid/${rootUuid}";
+              uuid = "${rootUuid}";
+              fsType = "ext4";
+              mountPoint = "/";
+              parentById = "/dev/disk/by-id/virtio-install-test-part2";
+              readOnly = false;
+              swap = false;
+            };
+            espFatVolumeUuid = "${bootUuid}";
+            esp = {
+              device = "/dev/disk/by-uuid/${bootUuid}";
+              uuid = "${bootUuid}";
+              fsType = "vfat";
+              mountPoint = "/boot";
+              parentById = "/dev/disk/by-id/virtio-install-test-part1";
+              readOnly = false;
+              swap = false;
+            };
+            vaultFsUuid = "${vaultUuid}";
+            vault = {
+              physicalById = "/dev/disk/by-id/virtio-vault-test";
+              serial = "vault-test";
+              wholeDiskType = "virtio";
+              device = "/dev/disk/by-uuid/${vaultUuid}";
+              uuid = "${vaultUuid}";
+              fsType = "ext4";
+              mountPoint = "/mnt/vault";
+              parentById = "/dev/disk/by-id/virtio-vault-test";
+              readOnly = false;
+              swap = false;
+            };
+            controller = {
+              publicKeyReference = "fixture";
+              keyIncluded = false;
+              productionEnrollmentRequired = true;
+              approved = false;
+            };
+            networkBootstrap = {
+              ethernetDhcp = true;
+              separateWifiBootstrap = true;
+              wifiBootstrapIncludesSecrets = false;
+              unauthenticated = false;
+              hostIdentityRequired = true;
+              temporaryAuthorizedUser = "owner-approved-only";
+              noAutoFormat = true;
+              noAutoInstallOnBoot = true;
+            };
+            expectedFilesystems = [];
+            noAutomaticDiskMutation = true;
+            revalidateBeforeDiskMutation = true;
+          };
+        };
+      };
     }
-    JSON
-        closure="$(nix-store --query --requisites "${target}")"
-        mapfile -t paths <<< "$closure"
-        nix-store --export "''${paths[@]}" > closure.nar
-        sha256sum closure.nar source.bundle release inventory.json > SHA256SUMS
-        sha256sum SHA256SUMS | cut -d ' ' -f1 > digest
+    EOF
+    printf '%s\n' '{"nodes":{"root":{"inputs":{}}},"root":"root","version":7}' > "$repo/flake.lock"
+    cd "$repo"
+    git init --quiet
+    git config user.name fixture
+    git config user.email fixture@example.invalid
+    git add flake.nix flake.lock install.sh install scripts
+    git commit --quiet -m fixture
+    revision="$(git rev-parse HEAD)"
+    python3 - "$revision" <<'PY'
+    import json
+    import pathlib
+    import sys
+    sys.path.insert(0, "${installer}")
+    import orchestration_checks as checks
+    revision = sys.argv[1]
+    report = {"schema": 1, "commit": revision, "overall": "pass",
+              "architecture": "x86_64-linux", "profiles": ["laptop-base", "laptop"],
+              "checks": [{"id": name, "required": True, "status": "pass"}
+                         for name in sorted(checks.REQUIRED_CHECKS)]}
+    pathlib.Path("/run/validation-report.json").write_text(json.dumps(report))
+    PY
+    INSTA_NIX_VALIDATION_REPORT=/run/validation-report.json \
+    INSTA_NIX_RELEASE_SIGNING_KEY=/run/trust/release-key \
+    INSTA_NIX_RELEASE_TAG=stable-fixture \
+      bash install/prepare-release.sh "$revision" laptop-base /run/release-stage/bundle
+    cd /run/release-stage/bundle
+    sha256sum SHA256SUMS | cut -d' ' -f1 > digest
+    jq '.identity' inventory.json > /run/trust/approved-identity.json
+    cp /run/trust/allowed-signers /run/release-stage/fixture-allowed-signers
+    cp /run/trust/approved-identity.json /run/release-stage/fixture-approved-identity.json
   '';
 in
 {
   name = if reverse then "orchestration-e2e-vault-first" else "orchestration-e2e-system-first";
-  globalTimeout = 900;
+  globalTimeout = 1500;
   nodes.machine = {
     boot.loader = {
       systemd-boot.enable = true;
       efi.canTouchEfiVariables = true;
     };
+    boot.kernelModules = [ "loop" ];
     virtualisation = {
       useBootLoader = true;
       useEFIBoot = true;
@@ -189,8 +252,9 @@ in
     ];
     system.extraDependencies = [
       installer
-      isoMarker
-      makeFixture
+      makeRelease
+      recoveryIso
+      target
       ../scripts/verify-release.sh
     ];
   };
@@ -198,51 +262,22 @@ in
     machine.start(allow_reboot=True)
     machine.succeed(
         "udevadm settle",
-        "${makeFixture} ${isoMarker}",
+        "mkdir -m 0700 /run/trust",
+        "ssh-keygen -q -t ed25519 -N \"\" -f /run/trust/release-key",
+        "printf 'fixture %s\\n' \"$(cat /run/trust/release-key.pub)\" > /run/trust/allowed-signers",
+        "ssh-keygen -q -t ed25519 -N \"\" -f /run/trust/fixture-host-key",
+        "mkdir -p /run/release-stage",
+        "${makeRelease}",
+        "printf '[127.0.0.1]:2222 %s\\n' \"$(cat /run/trust/fixture-host-key.pub)\" > /run/release-stage/bundle/known-hosts",
         "mkfs.ext4 -F -U ${vaultUuid} /dev/disk/by-id/virtio-vault-test",
         "mount /dev/disk/by-id/virtio-vault-test /mnt",
         "echo saved > /mnt/sentinel",
         "umount /mnt",
-        "mkdir -m 0700 /run/trust",
-        "ssh-keygen -q -t ed25519 -N \"\" -f /run/trust/fixture-host-key",
-        "printf '[127.0.0.1]:2222 %s\\n' \"$(cat /run/trust/fixture-host-key.pub)\" > /run/release-stage/known-hosts",
     )
-    # Synthetic signing keys are generated at runtime inside the disposable VM,
-    # never embedded in the Nix store. The separate /run/trust copies model
-    # externally pinned trust material; no production credentials are used.
-    machine.succeed("""set -e
-    ssh-keygen -q -t ed25519 -N \"\" -f /run/trust/release-key
-    printf 'fixture %s\\n' \"$(cat /run/trust/release-key.pub)\" > /run/trust/allowed-signers
-    jq '.identity' /run/release-stage/inventory.json > /run/trust/approved-identity.json
-    cp /run/trust/allowed-signers /run/release-stage/fixture-allowed-signers
-    cp /run/trust/approved-identity.json /run/release-stage/fixture-approved-identity.json
-    cat >/run/make-signed-fixture.py <<'PY'
-    import hashlib, json, pathlib, sys
-    sys.path.insert(0, "${installer}")
-    import orchestration_checks as checks
-    bundle = pathlib.Path("/run/release-stage")
-    lines = (bundle / "release").read_text().splitlines()
-    inventory = json.loads((bundle / "inventory.json").read_text())
-    report = {"schema": 1, "commit": lines[0], "overall": "pass", "architecture": "x86_64-linux",
-      "profiles": ["laptop-base", "laptop"], "checks": [
-        {"id": name, "required": True, "status": "pass"} for name in sorted(checks.REQUIRED_CHECKS)]}
-    (bundle / "validation-report.json").write_text(json.dumps(report))
-    artifacts = ("closure.nar", "source.bundle", "release", "inventory.json")
-    metadata = {"schema": 1, "sourceRevision": lines[0], "commit": lines[0], "tag": "stable-fixture",
-      "hostProfile": "laptop-base", "profile": "laptop-base", "architecture": "x86_64-linux",
-      "systemStorePath": lines[2], "inventoryBinding": inventory["identity"],
-      "manifestDigest": hashlib.sha256((bundle / "SHA256SUMS").read_bytes()).hexdigest(),
-      "validationReport": report, "artifactSize": sum((bundle / name).stat().st_size for name in artifacts)}
-    (bundle / "release.json").write_text(json.dumps(metadata))
-    PY
-    python3 /run/make-signed-fixture.py
-    ssh-keygen -q -Y sign -f /run/trust/release-key -n insta-nix-release /run/release-stage/SHA256SUMS
-    ssh-keygen -q -Y sign -f /run/trust/release-key -n insta-nix-release /run/release-stage/release.json""")
     disk = "/dev/disk/by-id/virtio-install-test"
-    # Simulate an interrupted preparation, then use the real controller's
-    # reconciliation, mount and installation functions. Signed release
-    # validation uses synthetic runtime signing keys. The ISO marker and
-    # release fixture remain synthetic, not evidence for real release building.
+    # The controller's release verification, inventory checks and installer
+    # all come from the mounted bytes of the actual D03 recovery ISO. The
+    # fixture signing key and report are synthetic and generated at runtime.
     machine.succeed("""cat >/tmp/orchestration-fixture.py <<'PY'
     import errno, hashlib, json, os, subprocess, sys
     from types import SimpleNamespace
@@ -250,10 +285,9 @@ in
     sys.path.insert(0, "${installer}")
     import orchestrate
     import orchestration_state as journal
-    bundle = "/run/release-stage"
+    bundle = "/run/release-stage/bundle"
     with open(bundle + "/inventory.json", "rb") as handle:
         inventory_bytes = handle.read()
-    identity = json.loads(inventory_bytes)["identity"]
     revision = open(bundle + "/release").readline().strip()
     digest = open(bundle + "/digest").read().strip()
     binding = {"releaseSha": revision, "stableTag": "stable-fixture",
@@ -274,18 +308,12 @@ in
       trust_anchor_sha256=binding["trustAnchorSha256"], signer_identity=binding["signerIdentity"],
       bundle=bundle, journal_dir=bundle + "/journal", known_hosts=bundle + "/known-hosts",
       trust_anchor="/run/trust/allowed-signers", expected_inventory="/run/trust/approved-identity.json")
-    with mock.patch.object(orchestrate, "VERIFIER", "${../scripts/verify-release.sh}"), \\
-         mock.patch.object(orchestrate, "INVENTORY", "${installer}/inventory.sh"), \\
-         mock.patch.object(orchestrate, "INSTALLER", "${installer}/install-release.sh"):
+    with mock.patch.object(orchestrate, "VERIFIER", "/iso/scripts/verify-release.sh"), \\
+         mock.patch.object(orchestrate, "INVENTORY", "/iso/install/inventory.sh"), \\
+         mock.patch.object(orchestrate, "INSTALLER", "/iso/install/install-release.sh"):
       if sys.argv[1] == "prepare":
         os.mkdir(args.journal_dir, 0o700)
-        current = journal.new_state(binding)
-        with journal.locked_directory(args.journal_dir) as fd:
-          journal.write_state(fd, current)
-          for phase in ("plan", "release", "preflight"):
-            if current["phase"] != phase:
-              current = orchestrate.step(fd, current, phase, "started")
-            current = orchestrate.step(fd, current, phase, "complete")
+        assert orchestrate.preflight(args) == 1
         def approve(prompt):
           return prompt.removeprefix("Type ").removesuffix(" to approve this disk preparation: ")
         # Inject an interruption only after the real installer returned; its
@@ -389,7 +417,8 @@ in
     machine.succeed("grep -Fx 'prepared sentinel' /mnt/prepared-sentinel")
     machine.succeed(
         "mkdir -p /mnt/etc/fixture-release",
-        "cp /run/release-stage/{release,SHA256SUMS,digest,inventory.json} /mnt/etc/fixture-release/",
+        "cp /run/release-stage/bundle/{release,SHA256SUMS,digest,inventory.json} /mnt/etc/fixture-release/",
+        "chmod 0644 /mnt/etc/fixture-release/*",
         "mkdir -p /mnt/etc/ssh",
         "install -m 0600 /run/trust/fixture-host-key /mnt/etc/ssh/ssh_host_ed25519_key",
         "install -m 0644 /run/trust/fixture-host-key.pub /mnt/etc/ssh/ssh_host_ed25519_key.pub",
@@ -398,6 +427,9 @@ in
         "efibootmgr --bootnext $(efibootmgr | grep InstaNixFixture | cut -c5-8)",
     )
     machine.reboot()
+    print("HOSTNAME", machine.succeed("hostname"))
+    print("BOOTED", machine.succeed("readlink -f /run/booted-system"))
+    print("FAILED", machine.succeed("systemctl --failed --no-legend --plain || true"))
     machine.wait_for_unit("sshd.service")
     machine.succeed(
         "test $(hostname) = insta-nix-installed",
@@ -409,24 +441,27 @@ in
         "cp /run/release-stage/fixture-allowed-signers /run/trust/allowed-signers",
         "cp /run/release-stage/fixture-approved-identity.json /run/trust/approved-identity.json",
         "timeout 20s ssh -n -i /run/fixture-ssh-key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -p 2222 operator@127.0.0.1 true",
-        "${pkgs.bash}/bin/bash ${installer}/install-release.sh /etc/fixture-release $(cat /etc/fixture-release/digest) --verify",
+        "bash /etc/nixos/install/install-release.sh /etc/fixture-release $(cat /etc/fixture-release/digest) --verify",
     )
     machine.fail("timeout 20s ssh -n -i /run/fixture-ssh-key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -p 2222 root@127.0.0.1 true")
     # A booted system must match the approved whole-disk identity, not merely
     # have a filesystem with the expected UUID.
-    status, output = machine.execute("${pkgs.bash}/bin/bash ${installer}/inventory.sh check-booted-disk "
-        + disk + " wrong-serial /run/release-stage/inventory.json 2>&1")
+    status, output = machine.execute("bash /etc/nixos/install/inventory.sh check-booted-disk "
+        + disk + " wrong-serial /run/release-stage/bundle/inventory.json 2>&1")
     assert status != 0 and "boot target differs from inventory" in output, (status, output)
-    status, output = machine.execute("${pkgs.bash}/bin/bash ${installer}/inventory.sh check-booted-disk "
-        + "/dev/disk/by-id/virtio-vault-test vault-test /run/release-stage/inventory.json 2>&1")
+    status, output = machine.execute("bash /etc/nixos/install/inventory.sh check-booted-disk "
+        + "/dev/disk/by-id/virtio-vault-test vault-test /run/release-stage/bundle/inventory.json 2>&1")
     assert status != 0 and "boot target differs from inventory" in output, (status, output)
     # Keep the sidecar internally consistent while changing the expected Vault
     # serial. A matching filesystem UUID alone must not authorize handoff.
     machine.succeed("jq '.identity.vaultSerial = \"wrong-vault\" | .inventory.vault.serial = \"wrong-vault\"' "
-        "/run/release-stage/inventory.json > /run/wrong-vault-inventory.json")
-    status, output = machine.execute("${pkgs.bash}/bin/bash ${installer}/inventory.sh check-booted-disk "
+        "/run/release-stage/bundle/inventory.json > /run/wrong-vault-inventory.json")
+    status, output = machine.execute("bash /etc/nixos/install/inventory.sh check-booted-disk "
         + disk + " install-test /run/wrong-vault-inventory.json 2>&1")
     assert status != 0 and "protected Vault serial does not match" in output, (status, output)
+    # Run the same installed-checkout verification as the approved operator
+    # before exercising the controller's strict-SSH path.
+    machine.succeed("timeout 20s ssh -n -i /run/fixture-ssh-key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -p 2222 operator@127.0.0.1 'bash /etc/nixos/install.sh /etc/fixture-release $(cat /etc/fixture-release/digest) --verify'")
     # Construct trust from the guest console's public host key, not from an
     # unauthenticated network scan. The alternate key is synthetic and proves
     # that a wrong pinned host identity is rejected.
@@ -476,7 +511,7 @@ in
       assert "identity" in str(exc), str(exc)
     else:
       raise AssertionError("wrong host key accepted")
-    bundle = "/run/release-stage"
+    bundle = "/run/release-stage/bundle"
     with open(bundle + "/inventory.json") as handle:
       identity = json.load(handle)["identity"]
     with open(bundle + "/journal/journal.json") as handle:
@@ -492,10 +527,11 @@ in
       bundle=bundle, journal_dir=bundle + "/journal", known_hosts=bundle + "/known-hosts",
       confirm_rebooted=operation["operationId"], trust_anchor="/run/trust/allowed-signers",
       expected_inventory="/run/trust/approved-identity.json")
-    # All controller checks run for real; only verifier/inventory script
-    # locations are adapted to the NixOS test guest's immutable store paths.
-    with mock.patch.object(orchestrate, "VERIFIER", "${../scripts/verify-release.sh}"), \\
-         mock.patch.object(orchestrate, "INVENTORY", "${installer}/inventory.sh"):
+    # All controller checks run for real; after reboot the installed checkout
+    # supplies the verifier/inventory/installer because the live ISO is gone.
+    with mock.patch.object(orchestrate, "VERIFIER", "/etc/nixos/scripts/verify-release.sh"), \\
+         mock.patch.object(orchestrate, "INVENTORY", "/etc/nixos/install/inventory.sh"), \\
+         mock.patch.object(orchestrate, "INSTALLER", "/etc/nixos/install/install-release.sh"):
       final = orchestrate.verify_boot_after_reboot(args)
     assert (final["phase"], final["result"]) == ("handoff", "complete")
     PY

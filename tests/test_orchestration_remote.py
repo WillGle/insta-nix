@@ -2,6 +2,7 @@
 """Strict reconnect fixtures; no network or real credentials are used."""
 import hashlib
 from pathlib import Path
+import random
 import shlex
 import subprocess
 import sys
@@ -11,6 +12,19 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "install"))
 import orchestration_remote as remote
+
+
+class _FakeClock:
+    def __init__(self, now):
+        self.now = now
+        self.sleeps = []
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, delay):
+        self.sleeps.append(delay)
+        self.now += delay
 
 
 class Reconnect(unittest.TestCase):
@@ -82,6 +96,66 @@ class Reconnect(unittest.TestCase):
              mock.patch.object(remote.time, "sleep"):
             with self.assertRaisesRegex(remote.RemoteError, "timed out"):
                 remote.reconnect_and_verify(**self.args)
+
+    def test_generated_backoff_and_deadline_properties(self):
+        rng = random.Random(0xD04)
+        for _ in range(250):
+            attempt = rng.randrange(0, 40)
+            remaining = rng.uniform(0.001, 60.0)
+            jitter = rng.random()
+            ceiling = min(remote.BACKOFF_CAP,
+                          remote.BACKOFF_BASE * 2 ** min(attempt, 30))
+            expected = min(remaining, ceiling * (0.5 + 0.5 * jitter))
+            delay = remote._retry_delay(attempt, remaining, jitter)
+            self.assertAlmostEqual(delay, expected)
+            self.assertGreater(delay, 0.0)
+            self.assertLessEqual(delay, remaining)
+            self.assertLessEqual(delay, remote.BACKOFF_CAP)
+            self.assertGreaterEqual(delay, min(remaining, 0.5))
+
+        failure = subprocess.CompletedProcess([], 255, b"", b"connection refused")
+        for _ in range(40):
+            timeout = rng.randint(1, 30)
+            start = rng.uniform(0.0, 1000.0)
+            clock = _FakeClock(start)
+            jitters = [rng.random() for _ in range(200)]
+            with mock.patch.object(remote.time, "monotonic", new=clock.monotonic), \
+                 mock.patch.object(remote.time, "sleep", new=clock.sleep), \
+                 mock.patch.object(remote.random, "random", side_effect=jitters), \
+                 mock.patch.object(remote.subprocess, "run", return_value=failure) as run:
+                with self.assertRaisesRegex(remote.RemoteError, "timed out"):
+                    remote.reconnect_and_verify(**{**self.args, "timeout": timeout})
+            self.assertEqual(run.call_count, len(clock.sleeps))
+            elapsed = 0.0
+            for delay in clock.sleeps:
+                self.assertGreater(delay, 0.0)
+                self.assertLessEqual(delay, timeout - elapsed + 1e-9)
+                elapsed += delay
+            self.assertLessEqual(clock.now, start + timeout + 1e-9)
+            self.assertLessEqual(elapsed, timeout + 1e-9)
+
+    def test_golden_retry_sequence_finishes_or_fails_closed(self):
+        transient = subprocess.CompletedProcess([], 255, b"", b"connection refused")
+        success = subprocess.CompletedProcess([], 0, b"", b"")
+        fatal = subprocess.CompletedProcess([], 255, b"", b"Bad configuration option: Fixture")
+        cases = (
+            ("finish", [transient, transient, success], [0.0, 1.0], [0.5, 2.0]),
+            ("terminal", [transient, fatal], [0.0], [0.5]),
+        )
+        for name, results, jitters, expected_sleeps in cases:
+            with self.subTest(case=name):
+                clock = _FakeClock(100.0)
+                with mock.patch.object(remote.time, "monotonic", new=clock.monotonic), \
+                     mock.patch.object(remote.time, "sleep", new=clock.sleep), \
+                     mock.patch.object(remote.random, "random", side_effect=jitters), \
+                     mock.patch.object(remote.subprocess, "run", side_effect=results) as run:
+                    if name == "finish":
+                        remote.reconnect_and_verify(**self.args)
+                    else:
+                        with self.assertRaisesRegex(remote.RemoteError, "configuration or key"):
+                            remote.reconnect_and_verify(**self.args)
+                self.assertEqual(clock.sleeps, expected_sleeps)
+                self.assertEqual(run.call_count, len(results))
 
 
 if __name__ == "__main__":

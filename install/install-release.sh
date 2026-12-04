@@ -13,12 +13,19 @@ mode="${3:-}"
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 bundle="$(realpath -e -- "$bundle" 2>/dev/null)" || die 'release directory unavailable'
 cd -- "$bundle"
-printf '%s  SHA256SUMS\n' "$digest" | sha256sum --check --status ||
-  die 'release manifest digest mismatch'
+[[ -f SHA256SUMS ]] || die 'release manifest is missing'
+manifest_size="$(stat -c %s -- SHA256SUMS)" || die 'cannot inspect release manifest'
+[[ "$manifest_size" =~ ^[0-9]+$ ]] && (( manifest_size <= 65536 )) || die 'release manifest is too large'
+# Keep the verified bytes in memory: later checks must not reopen a manifest
+# that another process could replace after the independent digest check.
+manifest="$(cat -- SHA256SUMS && printf '\001')" || die 'cannot read release manifest'
+manifest="${manifest%$'\001'}"
+manifest_hash="$(printf '%s' "$manifest" | sha256sum)"
+[[ "${manifest_hash%% *}" == "$digest" ]] || die 'release manifest digest mismatch'
 
 check_release_metadata() {
   local line
-  line="$(awk '$2 == "release" { print }' SHA256SUMS)"
+  line="$(awk '$2 == "release" { print }' <<< "$manifest")"
   [[ "$line" =~ ^[0-9a-f]{64}\ \ release$ ]] || die 'invalid release manifest'
   printf '%s\n' "$line" | sha256sum --check --status || die 'release metadata checksum mismatch'
 }
@@ -28,15 +35,43 @@ check_release_metadata
 # Legacy three-entry releases without inventory.json remain accepted where
 # hardware inventory is not required; --prepare-disk is D01 and requires it.
 inventory=""
-if [[ -e inventory.json ]]; then
-  grep -Eq '^[0-9a-f]{64}[[:space:]]+\*?inventory\.json$' SHA256SUMS ||
-    die 'inventory sidecar is not authenticated by SHA256SUMS'
+inventory_line="$(awk '$2 == "inventory.json" || $2 == "*inventory.json" {print}' <<< "$manifest")"
+if [[ -e inventory.json || -n "$inventory_line" ]]; then
+  [[ -f inventory.json && "$inventory_line" =~ ^[0-9a-f]{64}[[:space:]][[:space:]*]inventory[.]json$ ]] ||
+    die 'inventory sidecar is missing or not uniquely authenticated by SHA256SUMS'
+  printf '%s\n' "$inventory_line" | sha256sum --check --status ||
+    die 'release inventory checksum mismatch'
   inventory="$bundle/inventory.json"
   bash "$script_dir/inventory.sh" verify-sidecar "$inventory"
 fi
 
+check_manifest_membership() {
+  local line name
+  local -A seen=()
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ "$line" =~ ^[0-9a-f]{64}\ \ (closure[.]nar|source[.]bundle|release|inventory[.]json)$ ]] ||
+      die 'release manifest contains an invalid entry'
+    name="${line:66}"
+    [[ -z "${seen[$name]:-}" ]] || die 'release manifest contains duplicate entries'
+    seen[$name]=1
+  done < <(printf '%s' "$manifest")
+  for name in closure.nar source.bundle release; do
+    [[ -n "${seen[$name]:-}" ]] || die "release manifest is missing $name"
+  done
+  if [[ -n "$inventory" ]]; then
+    [[ -n "${seen[inventory.json]:-}" ]] || die 'release manifest is missing inventory.json'
+  elif [[ -n "${seen[inventory.json]:-}" ]]; then
+    die 'release inventory is missing'
+  fi
+}
+
+if [[ "$mode" == --check-bundle || "$mode" == --prepare-disk || "$mode" == --install-mounted ]]; then
+  check_manifest_membership
+fi
+
 if [[ "$mode" == --check-bundle ]]; then
-  exec sha256sum --check --strict SHA256SUMS
+  printf '%s' "$manifest" | sha256sum --check --strict -
+  exit $?
 fi
 mapfile -t metadata < release
 [[ "${#metadata[@]}" -eq 6 ]] || die 'invalid release metadata'
@@ -121,7 +156,7 @@ if [[ "$mode" == --prepare-disk ]]; then
   (( EUID == 0 )) || die 'run as root from a NixOS Live ISO'
   [[ -n "$inventory" ]] || die 'D01 --prepare-disk requires an authenticated inventory.json sidecar'
   [[ "${metadata[5]}" != - ]] || die 'D01 --prepare-disk requires a protected Vault'
-  sha256sum --check --strict SHA256SUMS
+  printf '%s' "$manifest" | sha256sum --check --strict -
   command -v jq >/dev/null 2>&1 || die 'jq is required for safe inventory checks'
   protected_uuid="${metadata[5]##*/}"
   [[ "$protected_uuid" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] ||
@@ -218,7 +253,7 @@ if [[ "$mode" == --repair-boot ]]; then
   exit 0
 fi
 
-sha256sum --check --strict SHA256SUMS
+printf '%s' "$manifest" | sha256sum --check --strict -
 if [[ -e /mnt/etc/nixos ]]; then
   [[ "$(git -C /mnt/etc/nixos rev-parse HEAD)" == "$revision" &&
      -z "$(git -C /mnt/etc/nixos status --porcelain)" ]] ||

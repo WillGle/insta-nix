@@ -4,6 +4,7 @@ import hashlib
 import ipaddress
 import os
 from pathlib import Path, PurePosixPath
+import random
 import re
 import shlex
 import stat
@@ -19,6 +20,38 @@ HOSTNAME = re.compile(r"(?=.{1,253}\Z)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\
 USER = re.compile(r"[a-z_][a-z0-9_-]{0,31}\Z")
 DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 REMOTE_PATH = re.compile(r"/[A-Za-z0-9._/-]+\Z")
+
+BACKOFF_BASE = 1.0
+BACKOFF_CAP = 8.0
+
+# SSH returns 255 for transport failures and for local configuration or key
+# errors. Only the latter must stop immediately instead of consuming the
+# reconnect deadline.
+NONTRANSIENT_SSH_ERRORS = (
+    b"bad configuration option",
+    b"unknown option",
+    b"unsupported option",
+    b"bad cipher",
+    b"unknown cipher",
+    b"bad mac",
+    b"unknown key type",
+    b"no such identity",
+    b"load key",
+    b"invalid format",
+    b"error in libcrypto",
+    b"bad permissions",
+    b"could not open a connection to your authentication agent",
+)
+
+
+def _retry_delay(attempt, remaining, jitter):
+    """Return capped equal-jitter backoff, never beyond the time remaining."""
+    if remaining <= 0:
+        return 0.0
+    attempt = max(0, int(attempt))
+    ceiling = min(BACKOFF_CAP, BACKOFF_BASE * (2 ** min(attempt, 30)))
+    jitter = min(1.0, max(0.0, float(jitter)))
+    return min(float(remaining), ceiling * (0.5 + 0.5 * jitter))
 
 # Positional parameters are generated from validated values, not arbitrary
 # commands. The script never reads or prints credentials.
@@ -116,6 +149,7 @@ def reconnect_and_verify(*, host, user, port, remote_bundle, manifest_sha256,
     environment = {"PATH": os.environ.get("PATH", "/run/current-system/sw/bin:/usr/bin:/bin"), "LC_ALL": "C"}
     if "SSH_AUTH_SOCK" in os.environ:
         environment["SSH_AUTH_SOCK"] = os.environ["SSH_AUTH_SOCK"]
+    attempt = 0
     while True:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -136,10 +170,15 @@ def reconnect_and_verify(*, host, user, port, remote_bundle, manifest_sha256,
             if (b"host key verification failed" in diagnostic or b"remote host identification has changed" in diagnostic
                     or b"no matching host key" in diagnostic):
                 raise RemoteError("SSH host identity verification failed; use the recovery console")
-            if b"permission denied" in diagnostic:
+            if (b"permission denied" in diagnostic
+                    or b"too many authentication failures" in diagnostic):
                 raise RemoteError("SSH authentication failed; use the recovery console")
             if result.returncode != 255:
                 raise RemoteError("boot verification failed; use the recovery console")
+            if any(marker in diagnostic for marker in NONTRANSIENT_SSH_ERRORS):
+                raise RemoteError("SSH client configuration or key error; use the recovery console")
         remaining = deadline - time.monotonic()
-        if remaining > 0:
-            time.sleep(min(2, remaining))
+        if remaining <= 0:
+            raise RemoteError("reconnect timed out; use the recovery console")
+        time.sleep(_retry_delay(attempt, remaining, random.random()))
+        attempt += 1

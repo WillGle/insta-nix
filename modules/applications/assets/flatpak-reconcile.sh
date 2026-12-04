@@ -26,6 +26,7 @@ Scope (required; never inferred):
   --system   Operate on the system-wide installation.
 
 Options:
+  --read-only           Do not create state or locks (plan only).
   --manifest PATH        Manifest path (default: @defaultManifestPath@)
   --state-dir PATH       Status/lock directory
   --max-attempts N       Bounded attempts per network operation (default: @defaultMaxAttempts@)
@@ -39,6 +40,7 @@ EOF
 }
 
 mode=""
+read_only=0
 scope=""
 manifest="$default_manifest"
 state_dir=""
@@ -63,6 +65,7 @@ while [ "$#" -gt 0 ]; do
       scope="${1#--}"
       shift
       ;;
+    --read-only) read_only=1; shift ;;
     --manifest)
       if [ "$#" -lt 2 ]; then
         echo "--manifest requires a path" >&2
@@ -113,6 +116,11 @@ if [ -z "$mode" ]; then
   exit 2
 fi
 
+if [ "$read_only" -eq 1 ] && [ "$mode" != "plan" ]; then
+  echo "--read-only requires --plan" >&2
+  exit 2
+fi
+
 if [ -z "$scope" ]; then
   echo "one of --user or --system is required" >&2
   usage >&2
@@ -153,8 +161,10 @@ else
   fi
 fi
 
-mkdir -p "$state_dir"
-chmod 700 "$state_dir" 2>/dev/null || true
+if [ "$read_only" -eq 0 ]; then
+  mkdir -p "$state_dir"
+  chmod 700 "$state_dir" 2>/dev/null || true
+fi
 status_file="$state_dir/status.json"
 lock_file="$state_dir/lock"
 
@@ -167,10 +177,12 @@ if [ "$mode" = "status" ]; then
   exit 0
 fi
 
-exec 9>"$lock_file"
-if ! flock -n 9; then
-  echo "another reconciliation is already running for the $scope scope" >&2
-  exit 6
+if [ "$read_only" -eq 0 ]; then
+  exec 9>"$lock_file"
+  if ! flock -n 9; then
+    echo "another reconciliation is already running for the $scope scope" >&2
+    exit 6
+  fi
 fi
 
 flatpak="${FLATPAK_BIN:-$default_flatpak}"
@@ -196,6 +208,7 @@ json_array() {
 }
 
 write_status() {
+  [ "$read_only" -eq 0 ] || return 0
   local result="$1"
   local exit_code="$2"
   local timestamp

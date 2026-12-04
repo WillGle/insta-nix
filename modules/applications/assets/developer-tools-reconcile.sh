@@ -21,6 +21,7 @@ Modes:
   --status   Print the persisted status JSON.
 
 Options:
+  --read-only           Do not create state or locks (plan only).
   --manifest PATH       Manifest path (default: @defaultManifestPath@)
   --state-dir PATH      Status and lock directory
   --prefix PATH         User-owned install prefix (default: $HOME/.local)
@@ -36,6 +37,7 @@ EOF
 }
 
 mode=""
+read_only=0
 manifest="$default_manifest"
 state_dir=""
 prefix=""
@@ -53,6 +55,7 @@ while [ "$#" -gt 0 ]; do
       mode="${1#--}"
       shift
       ;;
+    --read-only) read_only=1; shift ;;
     --manifest)
       if [ "$#" -lt 2 ]; then
         echo "--manifest requires a path" >&2
@@ -112,6 +115,11 @@ done
 if [ -z "$mode" ]; then
   echo "one of --plan, --apply, or --status is required" >&2
   usage >&2
+  exit 2
+fi
+
+if [ "$read_only" -eq 1 ] && [ "$mode" != "plan" ]; then
+  echo "--read-only requires --plan" >&2
   exit 2
 fi
 
@@ -175,8 +183,10 @@ if [ "$mode" = "status" ]; then
   exit 0
 fi
 
-mkdir -p "$state_dir"
-chmod 700 "$state_dir" 2>/dev/null || true
+if [ "$read_only" -eq 0 ]; then
+  mkdir -p "$state_dir"
+  chmod 700 "$state_dir" 2>/dev/null || true
+fi
 
 errors=()
 installed_json=()
@@ -198,6 +208,7 @@ json_objects() {
 }
 
 write_status() {
+  [ "$read_only" -eq 0 ] || return 0
   local result="$1"
   local exit_code="$2"
   local timestamp

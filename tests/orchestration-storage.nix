@@ -56,6 +56,20 @@ in
         machine.succeed("udevadm settle")
         disk = machine.succeed(f"readlink -f {target}").strip()
         disk_paths.append(disk)
+        # Use a disposable real block device and a simulated root mount source
+        # to exercise the current-Live-media ancestry rejection itself.
+        machine.succeed("mkdir /tmp/mock-live-root", f"""cat > /tmp/mock-live-root/findmnt <<'SH'
+    #!/bin/sh
+    case "$*" in
+      *'--mountpoint /') printf '%s\\n' '{disk}' ;;
+      *) exec /run/current-system/sw/bin/findmnt "$@" ;;
+    esac
+    SH
+    chmod +x /tmp/mock-live-root/findmnt""")
+        status, output = machine.execute(
+            f"PATH=/tmp/mock-live-root:$PATH bash ${../install}/inventory.sh check-live-ancestry {target} 2>&1"
+        )
+        assert status != 0 and "target is current Live media" in output, (status, output)
         # These destructive commands operate only on the explicitly named,
         # disposable virtual disks created by this NixOS test.
         machine.succeed(

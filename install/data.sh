@@ -33,6 +33,12 @@ case "$mode" in
     ;;
 esac
 
+plan_only=0
+if [[ ( "$mode" == backup || "$mode" == restore ) && "${1:-}" == --plan ]]; then
+  plan_only=1
+  shift
+fi
+
 status_path="${INSTA_NIX_BACKUP_STATUS:-}"
 structured="${INSTA_NIX_BACKUP_JSON:-0}"
 [[ "$structured" == "1" ]] || structured=0
@@ -166,6 +172,11 @@ case "$mode" in
     [[ "$snapshot" =~ ^[[:xdigit:]]{8,64}$ ]] || die 'supply an explicit snapshot ID'
     ;;
 esac
+
+if (( plan_only )); then
+  printf 'Plan: %s using the existing data interface; no data changed.\n' "$mode"
+  exit 0
+fi
 
 if [[ -n "$status_path" ]]; then
   command -v jq >/dev/null || die 'jq is required for status recording'

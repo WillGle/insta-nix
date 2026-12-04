@@ -18,12 +18,12 @@ same lock and credentials protect separate units:
 |---|---|
 | `insta-nix-backup` + `insta-nix-backup.timer` | Daily backup plus C03 |
 | `insta-nix-backup-check` + `insta-nix-backup-check.timer` | Weekly full integrity check |
-| `insta-nix-restore-drill` + `insta-nix-restore-drill.timer` | Monthly staged restore drill |
+| `insta-nix-restore-drill` + `insta-nix-restore-drill.timer` | Quarterly staged restore drill |
 
 Settings:
 
 - `checkSchedule="weekly"`
-- `restoreDrillSchedule="monthly"`
+- `restoreDrillSchedule="quarterly"`
 - `Persistent=true`
 - `FixedRandomDelay=true`
 - bounded `checkRandomizedDelaySec` and `restoreDrillRandomizedDelaySec`
@@ -41,10 +41,8 @@ Runs cannot overlap:
 require a check that just finished. It reads the recorded status. It never
 restores live data.
 
-`goal.md` proposes monthly restore drills. The existing O04 tier-B policy says
-weekly integrity plus quarterly restore drills. Choose the owner schedule
-before production, without weakening safety. The default here is `monthly`,
-which matches C04.
+The owner-approved O04 tier-B policy specifies weekly integrity checks and
+quarterly restore drills. Production enrollment remains a separate decision.
 
 ## Full versus sampled checks
 

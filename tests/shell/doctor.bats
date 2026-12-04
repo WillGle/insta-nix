@@ -349,3 +349,75 @@ run_doctor() {
   [ "$status" -eq 2 ]
   [[ "$output" == *"unknown profile"* ]]
 }
+
+@test "desired release distinguishes matching, pending reboot, drift and dirty checkout" {
+  mkdir -p "$root/etc/insta-nix" "$root/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-fixture" "$root/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-nixos-system-old" "$root/checkout"
+  desired='/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-fixture'
+  old='/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-nixos-system-old'
+  printf '{"schema":1,"revision":"%040d","system":"%s"}\n' 1 "$desired" >"$root/etc/insta-nix/desired-release.json"
+  rm -rf "$root/run/current-system" "$root/run/booted-system" "$root/nix/var/nix/profiles/system"
+  ln -s "$root$desired" "$root/run/current-system"
+  ln -s "$root$desired" "$root/run/booted-system"
+  ln -s "$root$desired" "$root/nix/var/nix/profiles/system"
+  cat >"$bin/git" <<EOF_GIT
+#!$bash_bin
+case "\$*" in
+  *rev-parse*) cat "$fake/git-head" ;;
+  *status*) cat "$fake/git-status" ;;
+  *) exit 1 ;;
+esac
+EOF_GIT
+  chmod +x "$bin/git"
+  printf '%040d\n' 1 >"$fake/git-head"
+  : >"$fake/git-status"
+  run env PATH="$bin:$PATH" FAKE_DIR="$fake" DOCTOR_ROOT="$root" DOCTOR_CHECKOUT="$root/checkout" bash "$doctor" --json --profile laptop
+  jq -e '.checks[] | select(.name == "release-drift") | .status == "pass"' <<<"$output" >/dev/null
+  jq -e '.checks[] | select(.name == "checkout-drift") | .status == "pass"' <<<"$output" >/dev/null
+  printf '%040d\n' 2 >"$fake/git-head"
+  run env PATH="$bin:$PATH" FAKE_DIR="$fake" DOCTOR_ROOT="$root" DOCTOR_CHECKOUT="$root/checkout" bash "$doctor" --json --profile laptop
+  jq -e '.checks[] | select(.name == "checkout-drift") | .status == "fail"' <<<"$output" >/dev/null
+  printf '%040d\n' 1 >"$fake/git-head"
+  rm "$root/run/booted-system"
+  ln -s "$root$old" "$root/run/booted-system"
+  printf ' M file\n' >"$fake/git-status"
+  run env PATH="$bin:$PATH" FAKE_DIR="$fake" DOCTOR_ROOT="$root" DOCTOR_CHECKOUT="$root/checkout" bash "$doctor" --json --profile laptop
+  jq -e '.checks[] | select(.name == "release-drift") | .status == "warn" and (.detail | contains("reboot"))' <<<"$output" >/dev/null
+  jq -e '.checks[] | select(.name == "checkout-drift") | .status == "fail"' <<<"$output" >/dev/null
+  rm "$root/run/current-system"
+  ln -s "$root$old" "$root/run/current-system"
+  run env PATH="$bin:$PATH" FAKE_DIR="$fake" DOCTOR_ROOT="$root" DOCTOR_CHECKOUT="$root/checkout" bash "$doctor" --json --profile laptop
+  jq -e '.checks[] | select(.name == "release-drift") | .status == "fail"' <<<"$output" >/dev/null
+  printf '{"schema":1,"revision":"main","system":"%s"}\n' "$desired" >"$root/etc/insta-nix/desired-release.json"
+  run env PATH="$bin:$PATH" FAKE_DIR="$fake" DOCTOR_ROOT="$root" DOCTOR_CHECKOUT="$root/checkout" bash "$doctor" --json --profile laptop
+  jq -e '.checks[] | select(.name == "release-drift") | .status == "unknown"' <<<"$output" >/dev/null
+}
+
+@test "monitor failure does not cause self-sustaining failed-unit alerts" {
+  printf '%s\n' 'insta-nix-health-monitor.service loaded failed failed prior check' >"$fake/failed-system"
+  run_doctor --profile laptop
+  jq -e '.checks[] | select(.name == "systemd-system") | .status == "pass"' <<<"$output" >/dev/null
+  printf '%s\n' 'other.service loaded failed failed fixture' >>"$fake/failed-system"
+  run_doctor --profile laptop
+  jq -e '.checks[] | select(.name == "systemd-system") | .status == "fail" and (.detail | contains("other.service"))' <<<"$output" >/dev/null
+}
+
+@test "app drift uses bounded read-only plans and reports mismatches" {
+  cat >"$bin/id" <<'MOCK'
+#!/bin/sh
+printf '1000\n'
+MOCK
+  cat >"$bin/flatpak-reconcile" <<'MOCK'
+#!/bin/sh
+[ "$*" = '--plan --read-only --user' ] || exit 2
+printf 'summary: missing=0 mismatches=0 remote_missing=0\n'
+MOCK
+  cat >"$bin/developer-tools-reconcile" <<'MOCK'
+#!/bin/sh
+[ "$*" = '--plan --read-only' ] || exit 2
+printf 'summary: installed=1 missing=1 mismatches=0\n'
+MOCK
+  chmod +x "$bin/id" "$bin/flatpak-reconcile" "$bin/developer-tools-reconcile"
+  run_doctor --profile laptop
+  jq -e '.checks[] | select(.name == "flatpak-user") | .status == "pass"' <<<"$output" >/dev/null
+  jq -e '.checks[] | select(.name == "external-tools") | .status == "fail"' <<<"$output" >/dev/null
+}

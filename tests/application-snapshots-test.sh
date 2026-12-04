@@ -25,6 +25,25 @@ make_apps() {
   printf '%s\n' "$apps" >"$file"
 }
 
+# A symlink staging root must be rejected before changing its target.
+printf '%s\n' '{"schema":1,"applications":[]}' >"$WORK/empty-apps.json"
+mkdir "$WORK/symlink-target"
+chmod 0755 "$WORK/symlink-target"
+ln -s "$WORK/symlink-target" "$WORK/stage-link"
+if "$APP_SNAPSHOT" prepare --applications "$WORK/empty-apps.json" --staging-root "$WORK/stage-link" >/dev/null 2>&1; then
+  fail 'symlink staging root accepted'
+fi
+if "$APP_SNAPSHOT" prepare --applications "$WORK/empty-apps.json" --staging-root "$WORK/stage-link/" >/dev/null 2>&1; then
+  fail 'symlink staging root with trailing slash accepted'
+fi
+[[ "$(stat -c %a "$WORK/symlink-target")" == 755 ]] || fail 'symlink target permissions changed'
+mkdir "$WORK/stage/run.keep"
+ln -s "$WORK/stage/run.keep" "$WORK/stage/run.link"
+if "$APP_SNAPSHOT" cleanup "$WORK/stage" "$WORK/stage/run.link/" >/dev/null 2>&1; then
+  fail 'symlink cleanup stage with trailing slash accepted'
+fi
+[[ -d "$WORK/stage/run.keep" ]] || fail 'symlink cleanup removed its target'
+
 # ------------------------------- synthetic SQLite WAL + original-unchanged
 DB="$WORK/wal.db"
 "$SQLITE" -batch "$DB" <<'SQL'

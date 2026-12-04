@@ -8,6 +8,18 @@ Replace every `<...>` value. Run the blocks in order. Stop on any error.
 The automated controller is documented in
 [`INSTALL-ORCHESTRATION.md`](../automation/INSTALL-ORCHESTRATION.md).
 
+On the custom recovery ISO, an authorized console can run
+`insta-nix-bootstrap` for a numbered menu. It lets you enter the trusted
+release digest once, verify the release, select the whole disk matching its
+authenticated inventory identity and serial, run
+preflight, and choose preparation or installation. Preparation still requires
+the existing `ERASE <serial>` confirmation and all inventory and Vault checks.
+Installation requires the expected filesystems to be mounted as described
+below. The menu does not automatically format, mount or install a disk, and
+`100% free` alone never authorizes an operation. The menu's basic terminal and
+unselected-disk fixture passed; the ISO integration and full installer flow
+have not yet been validated.
+
 ## Before you start
 
 You need:
