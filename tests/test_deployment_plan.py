@@ -68,6 +68,12 @@ class DeploymentPlan(unittest.TestCase):
                     return command(argv, **kwargs)
                 run.side_effect = corrupt
                 self.assertEqual(plan.inspect(value, **args)["checks"]["candidate-closure"], "FAIL")
+                def missing_known(argv, **kwargs):
+                    if argv[0] == "nix-store" and "--verify-path" in argv and known in argv:
+                        return subprocess.CompletedProcess(argv, 1, b"")
+                    return command(argv, **kwargs)
+                run.side_effect = missing_known
+                self.assertEqual(plan.inspect(value, **args)["checks"]["known-good-closure"], "FAIL")
 
 
 if __name__ == "__main__":

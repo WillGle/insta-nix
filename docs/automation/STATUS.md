@@ -16,6 +16,41 @@ host-specific identifiers here.
   release gate, VM execution, hosted CI or physical acceptance. The
   `validate-release.sh` gate, its VM checks and the owner gates remain open.
 
+## E02 acceptance matrix
+
+- Scope: the E02 acceptance-test checkbox only. The matrix below maps each
+  named clause to executable evidence; the new missing-known-good case is
+  `test_deployment_plan.py`.
+- Evidence:
+  - successful deployment: `tests/deployment-rollback-vm.nix` completes the
+    healthy activation, health check and confirmation.
+  - deliberately broken candidate: the same VM records rollback to the
+    known-good system.
+  - failed service or network: `test_deployment_health.py` checks a critical
+    unit failure and a missing default route.
+  - SSH disconnect: the rollback VM disconnects the client while activation
+    continues, then requires watchdog rollback.
+  - watchdog expiry: the rollback VM's short-deadline `expire` fixture.
+  - rollback verification: the VM checks the active system equals the
+    recorded known-good, user data is unchanged, and the state survives reboot.
+  - stale backup: `test_deployment_checks.py` rejects an old, wrong-repository,
+    failed or future backup status.
+  - corrupt artifact: `test_first_boot_deployment.py` rejects a tampered
+    release file; `test_orchestration_signed_release.py` rejects tampered
+    signed metadata.
+  - missing known-good: `test_deployment_plan.py` now asserts
+    `known-good-closure` fails when the known-good store path does not verify.
+  - concurrent deployment: `test_deployment_state.py` holds the private
+    directory lock and requires atomic transitions to fail closed.
+  - previous boot entry usable: `test_deployment_checks.py` verifies the
+    definite boot entry; the VM reboots after rollback with data intact.
+- Verification: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s
+  tests -p 'test_deployment_*.py'` ran 29 tests successfully. This closes only
+  the E02 test-matrix item.
+- Limits: alert delivery, the complete activation race, immutable production
+  release enrollment, and an owner-approved real deployment remain open. The
+  VM uses loopback SSH and fixture closures.
+
 ## E03 bounded monitor execution
 
 - Scope: the second E03 TODO item. Added `tests/monitor-vm.nix` and the

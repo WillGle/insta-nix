@@ -30,7 +30,7 @@ such as `flake.nix`, CI workflows, TODO and STATUS.
 allowed files, one acceptance check and a stop condition. The worker returns
 evidence or a blocker before receiving another assignment.
 
-**Goal:** close the 31 open work items in sections 1–9 and prove the 13
+**Goal:** close the 30 open work items in sections 1–9 and prove the 13
 completion criteria below. Counts are a snapshot from 2026-12-04, not a
 second checklist. A single item may include several requirements. Do not
 check it off until all of them have evidence.
@@ -254,10 +254,11 @@ Partial evidence for a constituent check must not close the whole criterion.
 - [ ] On failure, perform only the preauthorized rollback to the known-good
       system. Verify it and alert the owner. Never roll back databases, user
       data, firmware, or snapshots as a side effect.
-- [ ] Test successful deployment, a deliberately broken candidate, failed
+- [x] Test successful deployment, a deliberately broken candidate, failed
       service or network, SSH disconnect, watchdog expiry, rollback
       verification, stale backup, corrupt artifact, missing known-good, and
       concurrent deployment. Confirm the previous boot entry remains usable.
+      See the E02 acceptance matrix in `STATUS.md`.
 
 ## 7. E03 — Drift, retention, and operational monitoring
 
