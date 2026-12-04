@@ -30,7 +30,7 @@ such as `flake.nix`, CI workflows, TODO and STATUS.
 allowed files, one acceptance check and a stop condition. The worker returns
 evidence or a blocker before receiving another assignment.
 
-**Goal:** close the 43 open work items in sections 1–9 and prove the 13
+**Goal:** close the 32 open work items in sections 1–9 and prove the 13
 completion criteria below. Counts are a snapshot from 2026-12-04, not a
 second checklist. A single item may include several requirements. Do not
 check it off until all of them have evidence.
