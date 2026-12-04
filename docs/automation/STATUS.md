@@ -5,6 +5,17 @@ consolidated in [`TODO.md`](./TODO.md). Update this file after each task. Never
 record secrets, credentials, private keys, full environment dumps, or
 host-specific identifiers here.
 
+## Clean local validation
+
+- Commit `b05439e32b29b5b00c363de88f2e852a750586c8` passed
+  `./scripts/validate.sh` on 2026-12-04 with a clean tree before and after. The
+  gate ran all nine flake checks: formatting, statix, deadnix, shellcheck,
+  shell tests, and the first-boot, deployment-contract, orchestration and
+  update-candidate fixtures. Log: `/tmp/opencode/validate-final2.log`.
+- Limits: this is the minimum local gate on a development commit, not the full
+  release gate, VM execution, hosted CI or physical acceptance. The
+  `validate-release.sh` gate, its VM checks and the owner gates remain open.
+
 ## F02 optional destructive reinstall
 
 - Scope: the F02 optional real-destructive-reinstall item only.
