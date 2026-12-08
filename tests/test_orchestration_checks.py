@@ -2,7 +2,6 @@
 """Read-only D04 validation fixtures; never access host disks or secrets."""
 import hashlib
 import importlib.util
-import json
 from pathlib import Path
 import sys
 import tempfile

@@ -5,10 +5,11 @@
   ...
 }:
 let
-  mkScript = import ../../../lib/mk-script.nix {
+  scripts = import ../../../lib/mk-home-script.nix {
     inherit pkgs lib;
     defaultDir = ./assets;
   };
+  inherit (scripts) mkScript scriptFile;
 
   cleanup = mkScript {
     name = "home-cleanup";
@@ -26,10 +27,7 @@ let
 in
 {
   home = {
-    file.".local/bin/home-cleanup" = {
-      source = lib.getExe cleanup;
-      executable = true;
-    };
+    file.".local/bin/home-cleanup" = scriptFile cleanup;
 
     # One-time elimination of configuration left by the pre-rofi desktop setup.
     # A sentinel keeps later user-created files from being removed on every switch.

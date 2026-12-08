@@ -9,7 +9,6 @@ sops_guard="${SOPS_GUARD:?SOPS_GUARD is required}"
 sops_install="${SOPS_INSTALL:?SOPS_INSTALL is required}"
 
 readonly marker="INSTA_NIX_SYNTHETIC_MARKER_9c41f0d7"
-readonly runtime_value="synthetic-runtime-credential"
 
 fail() {
   printf 'secrets-runtime-test: %s\n' "$*" >&2

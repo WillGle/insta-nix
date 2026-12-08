@@ -17,10 +17,7 @@ let
   inherit (scripts) mkScript scriptFile;
   wallpaper = mkScript {
     name = "sway-wallpaper";
-    runtimeInputs = with pkgs; [
-      coreutils
-      swaybg
-    ];
+    runtimeInputs = with pkgs; [ swaybg ];
     vars = {
       swaybg = lib.getExe pkgs.swaybg;
       fallback = themeWallpaperPath;

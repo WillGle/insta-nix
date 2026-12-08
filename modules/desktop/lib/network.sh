@@ -4,10 +4,6 @@
 # active_wifi_ap_line: Waybar adds RATE, shifting subsequent field positions.
 # Mask escaped nmcli colons as \x01 before splitting, then restore them.
 
-wifi_iface() {
-  nmcli -t -f DEVICE,TYPE device | sed 's/\\:/\x01/g' | awk -F: '$2 == "wifi" && !found { gsub(/\x01/, ":", $1); print $1; found = 1 }'
-}
-
 wifi_enabled() {
   [ "$(nmcli radio wifi)" = "enabled" ]
 }
@@ -56,16 +52,6 @@ security_label() {
   fi
 }
 
-active_wifi_connection() {
-  local iface="$1"
-  nmcli -t -f NAME,UUID,TYPE,DEVICE connection show --active \
-    | sed 's/\\:/\x01/g' \
-    | awk -F: -v target="$iface" '$3 == "802-11-wireless" && $4 == target && !found {
-        gsub(/\x01/, ":", $1); gsub(/\x01/, ":", $4);
-        print $1 "\t" $2 "\t" $4; found = 1
-      }'
-}
-
 connection_ssid() {
   local uuid="$1"
   local name="${2:-}"
@@ -80,15 +66,4 @@ connection_ssid() {
   elif [ -n "$name" ]; then
     printf '%s' "$name"
   fi
-}
-
-current_gateway() {
-  local iface="$1"
-  nmcli -g IP4.GATEWAY device show "$iface" 2>/dev/null | sed -n '1p'
-}
-
-current_dns() {
-  local iface="$1"
-  nmcli -g IP4.DNS device show "$iface" 2>/dev/null \
-    | awk 'NF { printf "%s%s", sep, $0; sep = ", " } END { printf "\n" }'
 }

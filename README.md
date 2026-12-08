@@ -91,7 +91,6 @@ git config core.hooksPath .githooks
 ├── flake.nix
 ├── Makefile
 ├── install.sh
-├── install/disko.nix
 ├── base/                  # shared headless baseline
 ├── hosts/                 # minimal, laptop
 ├── modules/

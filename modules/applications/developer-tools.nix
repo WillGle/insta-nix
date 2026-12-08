@@ -24,9 +24,7 @@ let
     file = "developer-tools-reconcile.sh";
     runtimeInputs = with pkgs; [
       coreutils
-      findutils
       gawk
-      gnugrep
       jq
       util-linux
     ];

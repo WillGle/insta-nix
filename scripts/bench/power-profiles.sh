@@ -17,7 +17,6 @@ output=""
 initial_profile=""
 profile_lock_held=0
 restored=0
-run_started_iso=""
 power_file=""
 
 NATIVE_PROFILE=/run/current-system/sw/bin/native-power-profile
@@ -147,7 +146,6 @@ bench_record_metadata native_profile_controller "$NATIVE_PROFILE"
 bench_record_metadata ryzenadj_write no
 bench_record_metadata curve_optimizer_write no
 
-run_started_iso="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 printf 'journal_baseline=%s/kernel-journal-before.log\n' "$RUN_DIR" >>"$RUN_METADATA"
 journalctl -k --no-pager -o short-iso >"$RUN_DIR/kernel-journal-before.log" 2>"$RUN_DIR/kernel-journal-before.error.log" || \
   printf 'journal_status=UNAVAILABLE\n' >>"$RUN_METADATA"
@@ -276,8 +274,6 @@ current_policy_max=NA
 current_hardware_max=NA
 current_load1=NA
 current_throttle=NA
-previous_total=0
-previous_idle=0
 phase_peak_cpu=-1
 phase_peak_gpu=-1
 phase_peak_power=-1
@@ -289,8 +285,7 @@ profile_drift=0
 
 sample_once() {
   local profile="$1" phase="$2" phase_log="$3" elapsed="$4"
-  local policy_stats busy_stats active_profile
-  local current_total current_idle
+  local policy_stats active_profile
 
   current_cpu_raw="$(bench_cpu_temp_raw 2>/dev/null || true)"
   if [[ "$current_cpu_raw" =~ ^[0-9]+$ ]]; then
@@ -330,15 +325,6 @@ sample_once() {
     phase_peak_freq="$current_freq_avg"
   fi
 
-  busy_stats="$(awk '/^cpu / { total=$2+$3+$4+$5+$6+$7+$8+$9; idle=$5+$6; print total, idle; exit }' /proc/stat)"
-  read -r current_total current_idle <<<"$busy_stats"
-  if [[ "$current_total" =~ ^[0-9]+$ && "$previous_total" -gt 0 && "$current_total" -gt "$previous_total" ]]; then
-    current_busy="$(awk -v total="$current_total" -v idle="$current_idle" -v prev_total="$previous_total" -v prev_idle="$previous_idle" 'BEGIN { printf "%.1f", (total - prev_total - (idle - prev_idle)) * 100 / (total - prev_total) }')"
-  else
-    current_busy=NA
-  fi
-  previous_total="${current_total:-0}"
-  previous_idle="${current_idle:-0}"
   current_load1="$(awk '{ print $1 }' /proc/loadavg 2>/dev/null || printf NA)"
   current_throttle="$(read_throttle_count)"
 
@@ -413,8 +399,6 @@ run_phase() {
   thermal_abort=0
   sensor_failure=0
   profile_drift=0
-  previous_total=0
-  previous_idle=0
   : >"$phase_log"
 
   bench_record_command "$profile/$phase" setsid taskset --cpu-list "$cpus" stress-ng --cpu "$workers" \
@@ -476,8 +460,6 @@ cooldown_profile() {
   thermal_abort=0
   sensor_failure=0
   profile_drift=0
-  previous_total=0
-  previous_idle=0
   : >"$phase_log"
 
   while [ $((SECONDS - started)) -lt "$COOLDOWN_SECONDS" ]; do

@@ -375,11 +375,6 @@ def validate_partial_mount_snapshot(snapshot, expected):
             raise CheckError("wrong staged mount identity")
 
 
-def inspect_partial_mounts(expected):
-    snapshot = _json(_capture(["findmnt", "--json", "--list", "--output", "TARGET,MAJ:MIN,FSROOT"]))
-    validate_partial_mount_snapshot(snapshot, expected)
-
-
 def classify_mount_progress(snapshot, devices):
     """Identify only a verified prefix of root, ESP, then Vault mounts.
 

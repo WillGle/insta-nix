@@ -39,30 +39,6 @@ mount_source_disk() {
   esac
 }
 
-whole_disk() {
-  local real kind parent
-  real="$(canonical_device "$1")"
-  kind="$(lsblk -dnro TYPE -- "$real")" || die 'cannot inspect target type'
-  case "$kind" in
-    disk) printf '%s\n' "$real" ;;
-    part)
-      parent="$(lsblk -dnro PKNAME -- "$real")" || die 'cannot inspect target parent'
-      [[ -n "$parent" ]] || die 'cannot identify target parent disk'
-      printf '/dev/%s\n' "$parent"
-      ;;
-    *) die 'target is not a whole disk' ;;
-  esac
-}
-
-list_mounted_disks() {
-  local source disk
-  while IFS= read -r source; do
-    if disk="$(mount_source_disk "$source" 2>/dev/null)"; then
-      printf '%s\n' "$disk"
-    fi
-  done < <(findmnt -rn -o SOURCE 2>/dev/null)
-}
-
 # Reject using the target disk for current root, /nix/store, EFI, /iso, or any
 # other current Live-media ancestry. A target mounted at /mnt is not itself
 # Live media; callers separately check mounts and serial identity.

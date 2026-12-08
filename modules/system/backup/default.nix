@@ -17,11 +17,7 @@ let
     dir = ../../../install;
     file = "data.sh";
     runtimeInputs = with pkgs; [
-      bash
       coreutils
-      findutils
-      gnugrep
-      gnused
       jq
       restic
       util-linux
@@ -35,10 +31,8 @@ let
     name = "insta-nix-restore-drill";
     file = "restore-drill.sh";
     runtimeInputs = with pkgs; [
-      bash
       coreutils
       jq
-      util-linux
     ];
   };
 
@@ -46,11 +40,7 @@ let
     name = "insta-nix-app-snapshot";
     file = "app-snapshot.sh";
     runtimeInputs = with pkgs; [
-      bash
       coreutils
-      findutils
-      gnugrep
-      gnused
       jq
       sqlite
       util-linux

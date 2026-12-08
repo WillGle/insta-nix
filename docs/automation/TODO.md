@@ -277,8 +277,7 @@ Partial evidence for a constituent check must not close the whole criterion.
 - [ ] Retain the current and previous known-good theme generation with safe
       symlink handling and locking. Document `minimal` label mounts as
       manual-only unless the owner approves a separate provisioning contract.
-      Retire stale docs or the unused Disko entrypoint only after proving no
-      supported callers remain.
+      Retire stale docs only after proving no supported callers remain.
 - [ ] Test correct, dirty, and pending-reboot states, missing backup, failed
       unit, app drift, missing or reused generation, GC protection, invalid
       theme symlink, and offline alerting. Do not automatically correct live

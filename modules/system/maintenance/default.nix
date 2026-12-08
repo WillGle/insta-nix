@@ -13,7 +13,6 @@ let
     runtimeInputs = with pkgs; [
       bash
       coreutils
-      findutils
       gawk
       git
       gnugrep

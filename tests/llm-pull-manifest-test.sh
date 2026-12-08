@@ -40,14 +40,6 @@ assert_contains() {
   fi
 }
 
-assert_not_contains() {
-  local file="$1"
-  local needle="$2"
-  if grep -Fq -- "$needle" "$file"; then
-    die "did not expect '$needle' in $file"
-  fi
-}
-
 run_command_expect() {
   local expected="$1"
   shift

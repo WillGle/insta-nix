@@ -69,10 +69,8 @@ in
     ".local/bin/waybar-memory-info" = scriptFile (mkScript {
       name = "waybar-memory-info";
       runtimeInputs = with pkgs; [
-        coreutils
         findutils
         gawk
-        gnused
         jq
         libnotify
         procps
@@ -115,7 +113,6 @@ in
       name = "waybar-power-monitor";
       runtimeInputs = with pkgs; [
         coreutils
-        findutils
         gawk
         gnused
         procps
@@ -133,7 +130,6 @@ in
       runtimeInputs = with pkgs; [
         coreutils
         gawk
-        gnused
         jq
         systemd
       ];

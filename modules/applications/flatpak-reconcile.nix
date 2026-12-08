@@ -26,8 +26,6 @@ let
     file = "flatpak-reconcile.sh";
     runtimeInputs = with pkgs; [
       coreutils
-      gnugrep
-      gawk
       jq
       util-linux
     ];

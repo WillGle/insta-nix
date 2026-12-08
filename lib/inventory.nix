@@ -257,5 +257,4 @@ let
 in
 {
   inherit validate;
-  validateInventory = validate;
 }

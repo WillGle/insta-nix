@@ -46,9 +46,7 @@ let
     runtimeInputs = with pkgs; [
       coreutils
       curl
-      findutils
       gawk
-      gnugrep
       gnused
       util-linux
       jq

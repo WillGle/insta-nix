@@ -13,7 +13,7 @@ export PATH="$PATH:/run/current-system/sw/bin"
 
 # Index all device properties by name, retaining NetworkManager order.
 # Terse device show uses unescaped KEY:VALUE lines and blank device separators.
-declare -A NM_TYPE NM_CONN NM_IP NM_GW NM_DNS
+declare -A NM_TYPE NM_IP NM_GW NM_DNS
 NM_DEVICES=()
 
 load_nm_devices() {
@@ -27,14 +27,13 @@ load_nm_devices() {
     key="${line%%:*}"
     value="${line#*:}"
     case "$key" in
-      GENERAL.DEVICE)  dev="$value"; NM_DEVICES+=("$dev"); NM_TYPE[$dev]=""; NM_CONN[$dev]=""; NM_IP[$dev]=""; NM_GW[$dev]="" ;;
+      GENERAL.DEVICE)  dev="$value"; NM_DEVICES+=("$dev"); NM_TYPE[$dev]=""; NM_IP[$dev]=""; NM_GW[$dev]="" ;;
       GENERAL.TYPE)    NM_TYPE[$dev]="$value" ;;
-      GENERAL.CONNECTION) NM_CONN[$dev]="$value" ;;
       IP4.ADDRESS\[1\]) NM_IP[$dev]="${value%%/*}" ;;
       IP4.GATEWAY)     NM_GW[$dev]="$value" ;;
       IP4.DNS\[*\])    [ -n "$value" ] && dns="${dns:+$dns | }$value" ;;
     esac
-  done < <(nmcli -t -f GENERAL.DEVICE,GENERAL.TYPE,GENERAL.CONNECTION,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS device show 2>/dev/null; printf '\n')
+  done < <(nmcli -t -f GENERAL.DEVICE,GENERAL.TYPE,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS device show 2>/dev/null; printf '\n')
   [ -n "$dev" ] && NM_DNS[$dev]="$dns"
   return 0
 }
@@ -68,8 +67,8 @@ active_ethernet() {
 active_wifi_connection_on() {
   local iface="$1"
   printf '%s\n' "$NM_ACTIVE" | awk -F: -v target="$iface" '$3 == "802-11-wireless" && $4 == target && !found {
-      gsub(/\x01/, ":", $1); gsub(/\x01/, ":", $4);
-      print $1 "\t" $2 "\t" $4; found = 1
+      gsub(/\x01/, ":", $1);
+      print $1 "\t" $2; found = 1
     }'
 }
 
@@ -164,7 +163,7 @@ emit_json() {
 }
 
 main() {
-  local iface ethernet_line wifi_conn wifi_name wifi_uuid wifi_device wifi_ssid wifi_ap
+  local iface ethernet_line wifi_conn wifi_name wifi_uuid wifi_ssid wifi_ap
   local ssid signal security freq ip gateway dns tooltip
   local ACCENT="@themeAccent@"
   local SEP="<span alpha='30%'>──────────────────────────</span>"
@@ -181,14 +180,13 @@ main() {
   wifi_conn=""
   wifi_name=""
   wifi_uuid=""
-  wifi_device=""
   wifi_ssid=""
   wifi_ap=""
 
   if [ -n "$iface" ]; then
     wifi_conn="$(active_wifi_connection_on "$iface")"
     if [ -n "$wifi_conn" ]; then
-      IFS=$'\t' read -r wifi_name wifi_uuid wifi_device <<< "$wifi_conn"
+      IFS=$'\t' read -r wifi_name wifi_uuid <<< "$wifi_conn"
       wifi_ssid="$(connection_ssid "$wifi_uuid" "$wifi_name")"
       wifi_ap="$(active_wifi_ap_line "$iface" "$wifi_ssid")"
     fi

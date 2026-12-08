@@ -50,15 +50,6 @@ assert_not_contains() {
   fi
 }
 
-assert_count() {
-  local file="$1"
-  local needle="$2"
-  local expected="$3"
-  local actual
-  actual="$(grep -Fc -- "$needle" "$file" || true)"
-  assert_eq "$actual" "$expected" "count of '$needle' in $file"
-}
-
 assert_no_secret() {
   local marker="$1"
   if grep -R -Fq -- "$marker" "$case_dir"; then
