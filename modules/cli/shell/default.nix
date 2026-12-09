@@ -20,10 +20,9 @@ _:
       '';
       interactiveShellInit = ''
         set fish_greeting
-        fastfetch --config ~/.config/fastfetch/config.jsonc
-        echo "For fast terminal file check - Yazi"
       '';
       shellAliases = {
+        ff = "fastfetch --config ~/.config/fastfetch/config.jsonc";
         ll = "eza -la --icons";
         gs = "git status";
         ".." = "cd ..";
