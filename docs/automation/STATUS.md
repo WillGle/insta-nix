@@ -8,8 +8,8 @@ record as evidence for the current checkout.
 
 ## Current state
 
-- The repository is a development checkout at `a34bf54` with remaining local
-  changes. It is **not** a clean release revision.
+- The working tree is clean after the 2026-12-10 commit series. It is **not** a
+  clean release revision until the release gate is rerun on this exact revision.
 - The last recorded clean full release gate passed on commit
   `a4071ea336d29c66c853af9ca0309f1885e6106a` (static validation, both laptop
   closures, KVM VM tests, runtime smoke, and Restic checks). See the
@@ -17,11 +17,11 @@ record as evidence for the current checkout.
 - A full gate on the pre-commit dirty worktree also passed all 29 required
   checks on 2026-12-10. It recorded `commit: dirty-or-unavailable`, so it is a
   development result, not clean release evidence. The result predates the
-  current commits; rerun it after the remaining changes are committed.
+  current commits; rerun it before release.
 - Production backup, release publishing, secrets enrollment, and physical
   installation remain disabled or unverified. The owner inputs in the archived
   ledger still apply.
-- The daily loop is the fast lane: `make quick` (about 20 seconds on the
+- The daily loop is the fast lane: `make quick` (about 15 seconds on the
   laptop), then `make build`, `make switch`, and `insta-nix doctor`.
 - The release lane is unchanged: `make release` or
   `./scripts/validate-release.sh`.
@@ -53,8 +53,11 @@ the full evidence to the archive instead of growing this page.
 | Date | Check | Result |
 |---|---|---|
 | 2026-12-10 | `make quick` after the fast-lane refactor | pass, ~20 s |
+| 2026-12-10 | `make quick` on the committed tree | pass, ~15 s |
 | 2026-12-10 | `make check` (full local validation) | pass, 2m14 s |
+| 2026-12-10 | `make check` on the committed tree | pass, 1m46 s (cached checks) |
 | 2026-12-10 | `make build` (laptop closure) | pass |
+| 2026-12-10 | `make build` on the committed tree | pass, ~11 s |
 | 2026-12-10 | fish startup before/after Fastfetch and Babelfish | 253.5 ms → 116.7 ms → 39.0 ms (hyperfine median, 10 runs) |
 | 2026-12-10 | `test-host-vm` (test host boot) | pass |
 | 2026-12-10 | `make build-all` (laptop, laptop-base, minimal) | pass |
