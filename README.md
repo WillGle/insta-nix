@@ -33,8 +33,12 @@ insta-nix doctor    # read-only health check
 wrapper. Disk identity, the release manifest, and first-boot checks are the
 safety boundary. See [`docs/guides/INSTALL.md`](./docs/guides/INSTALL.md).
 
-CI builds `laptop`, `laptop-base`, and `minimal`, then boots the base test host
-in a VM.
+CI is split into three lanes:
+
+- Pull request: static checks plus the base test host VM.
+- Push to `main`, tag, or manual dispatch: the full release gate.
+- Weekly/manual deep validation: first-boot, deployment, watchdog, monitor,
+  known-good, Vault, lifecycle, and recovery ISO VMs.
 
 ## Daily loop
 

@@ -25,8 +25,10 @@ record as evidence for the current checkout.
   laptop), then `make build`, `make switch`, and `insta-nix doctor`.
 - The release lane is unchanged: `make release` or
   `./scripts/validate-release.sh`.
-- CI builds the `laptop`, `laptop-base`, and `minimal` closures and boots the
-  base test host in a VM. A hosted run is still pending.
+- CI runs static checks and the base test host VM on pull requests. Pushes to
+  `main`, tags, and manual dispatches run the full release gate. Deep VM tests
+  run weekly or by manual dispatch. A hosted run of the new split is still
+  pending.
 - The current startup/resource budget is recorded in
   [`../guides/HARDWARE_BENCHMARK.md`](../guides/HARDWARE_BENCHMARK.md).
 
@@ -63,6 +65,8 @@ the full evidence to the archive instead of growing this page.
 | 2026-12-10 | `make build-all` (laptop, laptop-base, minimal) | pass |
 | 2026-12-10 | Waybar/user-session audit | no login-critical app service; expensive module intervals increased |
 | 2026-12-10 | Full release gate on the pre-commit dirty worktree | pass, 29/29 required; `commit: dirty-or-unavailable`; hardware acceptance not run |
+| 2026-12-10 | First-boot restore unit tests | 74 pass; ENOTSUP xattrs treated as absent |
+| 2026-12-10 | Workflow syntax (`actionlint`) | pass; CI split into PR, release, and deep lanes |
 
 `make switch` was not run: it needs the owner's sudo password. The Fish
 after-measurement uses the built system `/etc/fish` bind-mounted before switch;

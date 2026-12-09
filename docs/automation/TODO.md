@@ -33,8 +33,8 @@ component when a script or host policy already covers the need.
 
 ### CI
 
-- [ ] Prove the hosted `build-hosts` and `test-host-vm` jobs pass on the
-      release checkout.
+- [ ] Prove the hosted pull-request, release, and deep-validation workflows
+      pass on the release checkout.
 - [ ] Extend `test-host-vm` beyond the shared base to the laptop profile.
 
 ### D04 — Recovery and physical installation
