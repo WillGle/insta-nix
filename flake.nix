@@ -1,5 +1,5 @@
 {
-  description = "Insta-Nix workstation and recovery profiles";
+  description = "Insta-Nix laptop and recovery profiles";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -304,6 +304,7 @@
                 ${./install/data.sh} \
                 ${./install/provision-disk.sh} \
                 ${./scripts/validate-release.sh} \
+                ${./scripts/validate-fast.sh} \
                 ${./scripts/create-update-pr.sh} \
                 ${./scripts/prepare-update-candidate.sh} \
                 ${./scripts/release-smoke.sh} \
@@ -338,6 +339,20 @@
       };
     in
     {
+      devShells.x86_64-linux.default = pkgs.mkShell {
+        packages = with pkgs; [
+          nixd
+          nixfmt
+          statix
+          deadnix
+          shellcheck
+          python3
+          hyperfine
+          jq
+          git
+        ];
+      };
+
       formatter.x86_64-linux = pkgs.nixfmt;
 
       packages.x86_64-linux = {
@@ -354,6 +369,7 @@
         remote-install-storage-test = pkgs.testers.runNixOSTest ./tests/remote-install-storage.nix;
         release-builder-vm = pkgs.testers.runNixOSTest ./tests/release-builder-vm.nix;
         first-boot-vm = pkgs.testers.runNixOSTest ./tests/first-boot-vm.nix;
+        test-host-vm = pkgs.testers.runNixOSTest ./tests/test-host-vm.nix;
         monitor-vm = pkgs.testers.runNixOSTest (
           import ./tests/monitor-vm.nix { inherit pkgs home-manager; }
         );
