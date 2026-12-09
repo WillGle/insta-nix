@@ -1,4 +1,6 @@
 {
+  // Keep polling cheap: expensive custom modules use long intervals and event
+  // signals; disk details are lazy-loaded through exec-if.
   "layer": "top",
   "position": "top",
   "height": 34,
@@ -47,8 +49,8 @@
   "custom/memory_info": {
     "exec": "$HOME/.local/bin/waybar-memory-info",
     "return-type": "json",
-    // Limit expensive memory/process scans to every two seconds.
-    "interval": 5,
+    // Limit expensive memory/process scans to every ten seconds.
+    "interval": 10,
     "on-click": "$HOME/.local/bin/waybar-disk-info toggle",
     "tooltip": true
   },
@@ -58,7 +60,7 @@
     "exec": "$HOME/.local/bin/waybar-disk-info",
     "return-type": "json",
     // Refresh temperatures while the block is open.
-    "interval": 5,
+    "interval": 10,
     "signal": 8,
     "tooltip": true
   },
@@ -88,7 +90,7 @@
     "exec": "$HOME/.local/bin/waybar-power-monitor apu",
     "return-type": "json",
     "format": "{}",
-    "interval": 5,
+    "interval": 10,
     "on-click": "$HOME/.local/bin/waybar-power-monitor toggle",
     "tooltip": true
   },
@@ -96,7 +98,7 @@
     "exec": "$HOME/.local/bin/waybar-power-monitor pwr",
     "return-type": "json",
     "format": "{}",
-    "interval": 5,
+    "interval": 10,
     "signal": 2,
     "on-click": "$HOME/.local/bin/waybar-power-monitor bmode-toggle",
     "tooltip": true
@@ -129,7 +131,7 @@
     "exec": "$HOME/.local/bin/waybar-network-info",
     "return-type": "json",
     // Signal 6 handles menu changes; polling catches external changes.
-    "interval": 10,
+    "interval": 20,
     "signal": 6,
     // Left click opens network settings; right click opens Bluetooth.
     "on-click": "rofi-network",
@@ -145,7 +147,7 @@
   "custom/systemd_failed": {
     "exec": "$HOME/.local/bin/waybar-systemd-failed",
     "return-type": "json",
-    "interval": 10,
+    "interval": 30,
     "on-click": "setsid -f rofi-keybinds",
     "tooltip": true
   },
