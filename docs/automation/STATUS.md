@@ -8,15 +8,16 @@ record as evidence for the current checkout.
 
 ## Current state
 
-- The repository is a development checkout at `90ba2b6` with local changes.
-  It is **not** a clean release revision.
+- The repository is a development checkout at `a34bf54` with remaining local
+  changes. It is **not** a clean release revision.
 - The last recorded clean full release gate passed on commit
   `a4071ea336d29c66c853af9ca0309f1885e6106a` (static validation, both laptop
   closures, KVM VM tests, runtime smoke, and Restic checks). See the
   [archived ledger](../archive/STATUS-2026-12-10.md).
-- A full gate on the current dirty worktree also passed all 29 required checks
-  on 2026-12-10. It recorded `commit: dirty-or-unavailable`, so it is a
-  development result, not clean release evidence.
+- A full gate on the pre-commit dirty worktree also passed all 29 required
+  checks on 2026-12-10. It recorded `commit: dirty-or-unavailable`, so it is a
+  development result, not clean release evidence. The result predates the
+  current commits; rerun it after the remaining changes are committed.
 - Production backup, release publishing, secrets enrollment, and physical
   installation remain disabled or unverified. The owner inputs in the archived
   ledger still apply.
@@ -58,7 +59,7 @@ the full evidence to the archive instead of growing this page.
 | 2026-12-10 | `test-host-vm` (test host boot) | pass |
 | 2026-12-10 | `make build-all` (laptop, laptop-base, minimal) | pass |
 | 2026-12-10 | Waybar/user-session audit | no login-critical app service; expensive module intervals increased |
-| 2026-12-10 | Full release gate on the dirty worktree | pass, 29/29 required; `commit: dirty-or-unavailable`; hardware acceptance not run |
+| 2026-12-10 | Full release gate on the pre-commit dirty worktree | pass, 29/29 required; `commit: dirty-or-unavailable`; hardware acceptance not run |
 
 `make switch` was not run: it needs the owner's sudo password. The Fish
 after-measurement uses the built system `/etc/fish` bind-mounted before switch;
