@@ -2,13 +2,11 @@
 
 Updated: 2026-12-10
 
-This is the current backlog. The full historical checklist, acceptance
-criteria, and evidence are in the
-[archived TODO](../archive/TODO-2026-12-10.md). Keep this page short; move
-superseded detail to the archive.
+This is the current backlog. Old details are in the
+[archived TODO](../archive/TODO-2026-12-10.md). Keep this page short.
 
-Hard rule: keep solutions simple, reuse existing interfaces, and do not add a
-component when a script or host policy already covers the need.
+Rule: keep it simple. Reuse existing interfaces. Do not add a component when a
+script or host policy already does the job.
 
 ## Current focus
 
@@ -17,11 +15,15 @@ component when a script or host policy already covers the need.
 - [x] Add the fast validation lane (`make quick`, pre-commit) without changing
       the release lane.
 - [x] Add startup benchmarking (`make bench-startup`) and a recorded baseline.
-- [x] Make `hosts/laptop/` the composition root and move backup/Flatpak policy
-      next to the host.
+- [x] Make `hosts/laptop/` the laptop composition root and move its backup
+      policy next to the host.
+- [x] Extract the shared full desktop/user stack to `modules/profiles/will`.
 - [x] Add a `nix develop` shell for editor and CLI tools.
-- [x] Put `insta-nix` at the front of the README and make the Makefile delegate
-      to it where an equivalent command exists.
+- [x] Make the Makefile the human interface and keep `insta-nix` as the
+      low-level dispatcher.
+- [x] Add the standard `make install-minimal` bootstrap and SSH key injection.
+- [x] Formalize the two-stage flow: minimal bootstrap, then optional full
+      `will` profile.
 - [x] Add `make install`, `make build-all`, and `make test` as thin Makefile
       entrypoints.
 - [x] Add a disposable `test` host and a VM test for CI.
@@ -35,7 +37,7 @@ component when a script or host policy already covers the need.
 
 - [ ] Prove the hosted pull-request, release, and deep-validation workflows
       pass on the release checkout.
-- [ ] Extend `test-host-vm` beyond the shared base to the laptop profile.
+- [ ] Extend `test-host-vm` beyond the shared base to the laptop/will profile.
 
 ### D04 — Recovery and physical installation
 

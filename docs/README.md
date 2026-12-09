@@ -7,8 +7,8 @@ This folder holds the tracked documentation. Put local-only notes in
 
 | Topic | Document |
 |---|---|
-| Install NixOS from another Linux machine | [`guides/INSTALL.md`](./guides/INSTALL.md) |
-| Add a new host to the flake | [`guides/HOST_ONBOARDING.md`](./guides/HOST_ONBOARDING.md) |
+| Install NixOS (minimal or verified release) | [`guides/INSTALL.md`](./guides/INSTALL.md) |
+| Add a custom host | [`guides/HOST_ONBOARDING.md`](./guides/HOST_ONBOARDING.md) |
 | Check machine health and inventory | [`automation/DOCTOR.md`](./automation/DOCTOR.md) |
 | Set up runtime secrets | [`automation/SECRETS.md`](./automation/SECRETS.md) |
 | Set up Restic backups | [`automation/BACKUP.md`](./automation/BACKUP.md) |

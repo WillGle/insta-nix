@@ -1,8 +1,8 @@
 {
-  # Laptop-owned Flatpak inventory. This is policy, not a shared workstation
-  # profile. Scope is explicit: user apps stay in user scope and Signal stays in
-  # system scope. Versions are documentation only; no commit pin is recorded
-  # until it is verified against Flathub.
+  # Full-profile Flatpak inventory shared by hosts/laptop and hosts/will.
+  # Scope is explicit: user apps stay in user scope and Signal stays in system
+  # scope. Versions are documentation only; no commit pin is recorded until it
+  # is verified against Flathub.
   instaNix.flatpak.apps = [
     {
       id = "com.brave.Browser";

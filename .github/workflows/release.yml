@@ -93,7 +93,7 @@ jobs:
           [[ -f flake.lock && -f hosts/laptop/ssh-keys.nix ]]
           [[ "$(git status --porcelain)" == "" ]]
           # Production builder requires owner-approved controller key; no test key fallback.
-          [[ -s hosts/laptop/ssh-keys.nix && "$(grep -Ev '^[[:space:]]*(#.*)?$' hosts/laptop/ssh-keys.nix | wc -l)" -gt 1 ]]
+          [[ -s hosts/laptop/ssh-keys.nix && "$(awk '!/^[[:space:]]*(#|$)/ { n++ } END { print n+0 }' hosts/laptop/ssh-keys.nix)" -gt 1 ]]
           nix --extra-experimental-features 'nix-command flakes' eval --no-update-lock-file --no-write-lock-file .#nixosConfigurations.laptop.config.instaNix.inventory --json >/dev/null
 
       - name: Require owner-approved release environment and backend
@@ -131,7 +131,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          root="$(cat "$RUNNER_TEMP/release-root")"
           for profile in laptop-base laptop; do
             # Existing tag + duplicate checks reject repeated publishing; no baseline removal.
             [[ ! -e "$RELEASE_ARTIFACT_STORE/$RELEASE_ID-$profile" ]]
@@ -148,7 +147,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          root="$(cat "$RUNNER_TEMP/release-root")"
           for profile in laptop-base laptop; do
             [[ -f "$RELEASE_ARTIFACT_STORE/$RELEASE_ID-$profile/PUBLISHED" ]]
             ./scripts/verify-release.sh \

@@ -1,28 +1,79 @@
 # Install NixOS from the Minimal ISO
 
-This guide installs a prebuilt, verified release from a controller machine. It
-uses the manual `install.sh` path, not the automated controller.
+There are two install paths:
+
+1. Standard bootstrap: install `minimal` from the NixOS live ISO. Then keep it
+   or switch to `will`.
+2. Verified release installer: install a checked release from another machine.
+   This is the production path.
+
+## Standard bootstrap
+
+From the NixOS live ISO:
+
+> **Warning: this wipes the disk.**
+>
+> - All partitions and data on the disk are deleted.
+> - It creates a 512 MiB FAT32 ESP (label `ESP`) and an ext4 root (label
+>   `nixos`) with the rest of the disk.
+> - It formats both. No swap. No undo.
+> - It asks you to type `ERASE <disk-serial>`. After that, it partitions,
+>   formats, and installs without asking again.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/WillGle/insta-nix/main/scripts/install-minimal.sh \
+  | sudo bash -s -- /dev/nvme0n1
+```
+
+From a checkout, `scripts/install-minimal.sh` or
+`make install-minimal disk=/dev/...` does the same.
+
+The installer:
+
+- installs `minimal` (console-first)
+- copies the repo to `/etc/nixos`
+- enables SSH on port 2222 once you add a key to
+  `hosts/laptop/ssh-keys.nix`
+
+One-line install with a key:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/WillGle/insta-nix/main/scripts/install-minimal.sh \
+  | sudo INSTA_NIX_SSH_KEY="$(cat ~/.ssh/id_ed25519.pub)" bash -s -- /dev/nvme0n1
+```
+
+After first boot, choose one:
+
+1. Keep `minimal` and set it up yourself.
+2. Switch to the full `will` profile:
+
+   ```bash
+   sudo nixos-rebuild switch --flake path:/etc/nixos#will
+   ```
+
+   `will` reuses the hardware config from `minimal`. It does not repartition
+   the disk. For custom hardware or policy, copy a host from `hosts/laptop`.
+
+The rest of this guide is the verified release path. It is still the production
+installer.
 
 Replace every `<...>` value. Run the blocks in order. Stop on any error.
 
 The automated controller is documented in
 [`INSTALL-ORCHESTRATION.md`](../automation/INSTALL-ORCHESTRATION.md).
 
-Partitioning is handled by the installer's own provisioner, not disko, so the
-release manifest and authenticated disk identity are checked immediately before
-every disk mutation.
+The installer handles partitioning itself; it does not use disko. It checks
+the release manifest and disk identity right before it changes the disk.
 
 On the custom recovery ISO, an authorized console can run
-`insta-nix-bootstrap` for a numbered menu. It lets you enter the trusted
-release digest once, verify the release, select the whole disk matching its
-authenticated inventory identity and serial, run
-preflight, and choose preparation or installation. Preparation still requires
-the existing `ERASE <serial>` confirmation and all inventory and Vault checks.
-Installation requires the expected filesystems to be mounted as described
-below. The menu does not automatically format, mount or install a disk, and
-`100% free` alone never authorizes an operation. The menu's basic terminal and
-unselected-disk fixture passed; the ISO integration and full installer flow
-have not yet been validated.
+`insta-nix-bootstrap`. The menu lets you enter the release digest once, verify
+the release, pick the whole disk that matches the inventory and serial, run
+preflight, then prepare or install. Preparation still needs the `ERASE
+<serial>` confirmation and all inventory and Vault checks. Installation needs
+the expected filesystems mounted as described below. The menu never formats,
+mounts, or installs a disk by itself. `100% free` alone is not enough. The
+terminal and unselected-disk tests pass, but the full ISO install is not
+validated yet.
 
 ## Before you start
 

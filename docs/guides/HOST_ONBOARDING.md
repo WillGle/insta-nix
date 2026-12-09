@@ -1,15 +1,23 @@
-# Add a host
+# Add a custom host
 
-This guide adds a new machine to the flake. If the machine does not run NixOS
-yet, install it with [`INSTALL.md`](./INSTALL.md) first.
+Most machines do not need this. If you installed `minimal` and want the full
+desktop, switch to `will`:
+
+```bash
+sudo nixos-rebuild switch --flake path:/etc/nixos#will
+```
+
+Create a custom host only when the machine needs its own hardware, storage,
+power, or policy settings. If NixOS is not installed yet, follow
+[`INSTALL.md`](./INSTALL.md).
 
 ## What you need
 
-- A host ID, such as `laptop` or `minimal`.
+- A host ID, such as `laptop`, `minimal`, or `will`.
 - A username for `primaryUser.username`.
 - A hardware config from `nixos-generate-config`.
 
-## 1. Create the host folder
+## 1. Create the folder
 
 ```bash
 mkdir -p hosts/<host-id>
@@ -19,13 +27,13 @@ Add these files:
 
 | File | Purpose |
 |---|---|
-| `hardware.nix` | Filesystems, drivers, and `initrd` settings from `nixos-generate-config`. The installer creates it. Edit it only when you add hardware. |
-| `default.nix` | Host identity and policy: `primaryUser.username`, `networking.hostName`, firewall, extra `fileSystems`, `swapDevices`, user groups, shell, boot loader, Nix tuning, and udev quirks. |
-| `packages.nix` (optional) | Tools used only on this machine. Import it from `default.nix`. |
+| `hardware.nix` | Disk mounts, drivers, and `initrd` settings. The installer creates it. Edit it only when hardware changes. |
+| `default.nix` | Host name, user, firewall, mounts, swap, groups, boot loader, Nix settings, and udev rules. |
+| `packages.nix` (optional) | Tools for this machine only. Shared tools live in `modules/profiles/will/packages.nix`. |
 
-Do not create a host `home.nix`. The NixOS module wires Home Manager under
-`home-manager.users.${config.primaryUser.username}`. Keep assets next to the
-module that owns them, not in the host folder.
+Do not create a `home.nix` in the host folder. The NixOS module wires Home
+Manager under `home-manager.users.${config.primaryUser.username}`. Keep assets
+next to the module that uses them.
 
 ## 2. Write `hosts/<host-id>/default.nix`
 
@@ -35,13 +43,10 @@ module that owns them, not in the host folder.
   imports = [
     ./hardware.nix
     ../../base/default.nix
-    ../../users/will/default.nix
+    ../../modules/users/will/default.nix
     ../../modules/system/ssh
-    # ../../modules/system/development
-    # ../../modules/system/hardware
-    # ../../modules/desktop/default.nix
-    # ../../modules/system/power
-    # ../../modules/system/gaming.nix
+    # Full desktop and shared user stack:
+    # ../../modules/profiles/will
   ];
 
   primaryUser.username = "<username>";
@@ -50,9 +55,9 @@ module that owns them, not in the host folder.
 }
 ```
 
-The host chooses the desktop and hardware modules it needs. Do not copy the
-laptop's LLM or native-power modules to another machine without checking their
-dependencies first.
+The host owns hardware and policy. `modules/profiles/will` is the shared full
+desktop. Do not copy the laptop's AMD power or LLM settings to another machine
+without checking them first.
 
 ## 3. Add the host to `flake.nix`
 
@@ -60,14 +65,14 @@ dependencies first.
 nixosConfigurations.<host-id> = mkHost {
   hostModule = ./hosts/<host-id>/default.nix;
   # Omit this if the machine does not need Home Manager.
-  homeModule = ./users/will/home.nix;
+  homeModule = ./modules/users/will/home.nix;
 };
 ```
 
 ## 4. Validate
 
-Run `git add` on new source files first. The flake Git source does not see
-untracked files.
+Run `git add` on new files first. The flake Git source does not see untracked
+files.
 
 ```bash
 ./scripts/validate.sh
@@ -75,10 +80,11 @@ nix build --no-link --no-write-lock-file \
   git+file:///etc/nixos#nixosConfigurations.<host-id>.config.system.build.toplevel
 ```
 
-Avoid `path:/etc/nixos`. It can copy ignored files into the Nix store.
+Do not use `path:/etc/nixos` here. It can copy ignored files into the Nix
+store.
 
-The generic `minimal` profile uses filesystem labels as placeholders. Treat
-these mounts as manual-only: independently identify the root and EFI devices
-and review the configuration before boot or installation. The labels are not
-an approved provisioning contract and must not be used to select or format a
-disk automatically.
+## Disk labels
+
+`minimal` and `will` use placeholder labels until the installer writes the
+real hardware config. Check the root and EFI disks before you boot or install.
+Do not use labels to choose or format a disk automatically.

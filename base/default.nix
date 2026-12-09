@@ -7,7 +7,7 @@
 
   config = {
     nixpkgs.overlays = [
-      (import ../overlays/common.nix)
+      (import ../pkgs/overlays.nix)
     ];
 
     time.timeZone = "Asia/Ho_Chi_Minh";

@@ -105,7 +105,7 @@ let
     revalidateBeforeDiskMutation = true;
   };
 
-  validator = import ../../lib/inventory.nix { inherit lib; };
+  validator = import ../../modules/lib/inventory.nix { inherit lib; };
 in
 assert validator.validate inventory;
 inventory

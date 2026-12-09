@@ -70,7 +70,7 @@ let
   # tests/recovery-iso-test.sh separately boots this profile in UEFI.
   recoveryIso =
     (pkgs.nixos {
-      imports = [ ../profiles/recovery-iso.nix ];
+      imports = [ ../hosts/recovery-iso.nix ];
     }).config.system.build.isoImage;
   makeRelease = pkgs.writeShellScript "make-real-install-release" ''
     set -euo pipefail

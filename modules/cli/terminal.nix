@@ -9,7 +9,7 @@ let
   inherit (osConfig.theme) colors;
   username = osConfig.primaryUser.username;
 
-  scripts = import ../../lib/mk-home-script.nix {
+  scripts = import ../lib/mk-home-script.nix {
     inherit pkgs lib;
     defaultDir = ./.;
   };

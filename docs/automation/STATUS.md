@@ -2,34 +2,32 @@
 
 Updated: 2026-12-10
 
-This page is the short, current view. Detailed historical evidence is in the
-[archived ledger](../archive/STATUS-2026-12-10.md). Do not treat an old
-record as evidence for the current checkout.
+This page shows the current state. Old evidence is in the
+[archived ledger](../archive/STATUS-2026-12-10.md). Do not use old records as
+proof for this checkout.
 
 ## Current state
 
-- The working tree is clean after the 2026-12-10 commit series. It is **not** a
-  clean release revision until the release gate is rerun on this exact revision.
-- The last recorded clean full release gate passed on commit
-  `a4071ea336d29c66c853af9ca0309f1885e6106a` (static validation, both laptop
-  closures, KVM VM tests, runtime smoke, and Restic checks). See the
-  [archived ledger](../archive/STATUS-2026-12-10.md).
-- A full gate on the pre-commit dirty worktree also passed all 29 required
-  checks on 2026-12-10. It recorded `commit: dirty-or-unavailable`, so it is a
-  development result, not clean release evidence. The result predates the
-  current commits; rerun it before release.
+- This is a development checkout. The current HEAD is unverified until the
+  release gate runs on it.
+- The last clean release gate passed on commit
+  `a4071ea336d29c66c853af9ca0309f1885e6106a`. It covered static validation,
+  both laptop closures, KVM VM tests, runtime smoke, and Restic checks.
+- A full gate on a dirty worktree passed 29/29 checks on 2026-12-10. It is not
+  clean release evidence. Rerun it before release.
 - Production backup, release publishing, secrets enrollment, and physical
-  installation remain disabled or unverified. The owner inputs in the archived
-  ledger still apply.
-- The daily loop is the fast lane: `make quick` (about 15 seconds on the
-  laptop), then `make build`, `make switch`, and `insta-nix doctor`.
-- The release lane is unchanged: `make release` or
-  `./scripts/validate-release.sh`.
-- CI runs static checks and the base test host VM on pull requests. Pushes to
-  `main`, tags, and manual dispatches run the full release gate. Deep VM tests
-  run weekly or by manual dispatch. A hosted run of the new split is still
-  pending.
-- The current startup/resource budget is recorded in
+  install are still disabled or unverified.
+- Daily loop: `make quick` (about 20 seconds), `make build`, `make switch`, and
+  `insta-nix doctor`.
+- Standard install: install `minimal`, then keep it or switch to `will`:
+  `sudo nixos-rebuild switch --flake path:/etc/nixos#will`.
+- `will` reuses the hardware config from `minimal`. It was evaluated and built,
+  but not switched on real hardware.
+- Release gate: `make release` or `./scripts/validate-release.sh`.
+- CI: pull requests run static checks and the test host VM. Pushes to `main`,
+  tags, and manual runs use the full release gate. Deep VM tests run weekly or
+  manually. A hosted run of the new split is still pending.
+- Startup and resource budgets are in
   [`../guides/HARDWARE_BENCHMARK.md`](../guides/HARDWARE_BENCHMARK.md).
 
 ## Open work
@@ -63,6 +61,10 @@ the full evidence to the archive instead of growing this page.
 | 2026-12-10 | fish startup before/after Fastfetch and Babelfish | 253.5 ms → 116.7 ms → 39.0 ms (hyperfine median, 10 runs) |
 | 2026-12-10 | `test-host-vm` (test host boot) | pass |
 | 2026-12-10 | `make build-all` (laptop, laptop-base, minimal) | pass |
+| 2026-12-10 | `make check` after the two-stage profile change | pass, 9 flake checks; evaluates `will` |
+| 2026-12-10 | `make build-all` (laptop, laptop-base, minimal, will) | pass |
+| 2026-12-10 | `make test` (test host VM) | pass |
+| 2026-12-10 | `bash -n scripts/install-minimal.sh` | pass |
 | 2026-12-10 | Waybar/user-session audit | no login-critical app service; expensive module intervals increased |
 | 2026-12-10 | Full release gate on the pre-commit dirty worktree | pass, 29/29 required; `commit: dirty-or-unavailable`; hardware acceptance not run |
 | 2026-12-10 | First-boot restore unit tests | 74 pass; ENOTSUP xattrs treated as absent |

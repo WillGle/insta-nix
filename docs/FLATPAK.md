@@ -3,20 +3,19 @@
 This page lists apps that are **not managed by NixOS or Home Manager**. You
 need it when you reinstall the machine.
 
-Flatpak is mutable state. `nixos-rebuild switch` installs the Flatpak runtime,
-but it does not reinstall these apps.
+Flatpak apps are not part of the NixOS build. `nixos-rebuild switch` installs
+the Flatpak runtime, but it does not reinstall these apps.
 
-The declarative source of truth is the typed inventory in
-`hosts/laptop/apps.nix`. `modules/applications/flatpak.nix` validates it.
-Only the laptop host imports that module, so recovery and minimal
-systems do not get the desktop app set.
+The app list is in `modules/profiles/will/apps.nix`.
+`modules/applications/flatpak.nix` checks it. The full `will` profile uses this
+list for both `laptop` and `will`. `minimal` and recovery do not get these apps.
 
-The generated manifest is at `/etc/insta-nix/flatpak/manifest.json`. Evaluation
-and build never install a Flatpak. Reconciliation is a separate step.
+The manifest is at `/etc/insta-nix/flatpak/manifest.json`. Builds never install
+an app. You install them in a separate sync step.
 
-## Reconcile apps
+## Sync apps
 
-`flatpak-reconcile` installs only refs marked `enable = true` in the manifest.
+`flatpak-reconcile` installs only entries with `enable = true` in the manifest.
 It handles one scope at a time.
 
 It never:

@@ -26,7 +26,7 @@ let
     '';
   };
 
-  mkSystemScript = import ../../../lib/mk-script.nix {
+  mkSystemScript = import ../../lib/mk-script.nix {
     inherit pkgs lib;
     defaultDir = ./assets;
   };

@@ -16,7 +16,7 @@ Atomic Note is a small task queue that lives in Waybar. It comes from the
 |---|---|
 | rofi-hub `crates/atomic-note` | Storage, Waybar JSON, Rofi menu, and priority icons |
 | `modules/desktop/waybar/assets/config.jsonc` | The `custom/atomic_note` Waybar module |
-| `hosts/laptop/default.nix` | Enables `services.rofi-apps.atomic-note` |
+| `modules/profiles/will/default.nix` | Enables `services.rofi-apps.atomic-note` |
 
 `atomic-note` is installed in the system profile. Do not add a second copy at
 `~/.local/bin/atomic-note`. The Waybar module calls the system command so the

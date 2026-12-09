@@ -14,7 +14,7 @@ let
 
   cfg = config.instaNix.developerTools;
 
-  mkScript = import ../../lib/mk-script.nix {
+  mkScript = import ../lib/mk-script.nix {
     inherit pkgs lib;
     defaultDir = ./assets;
   };

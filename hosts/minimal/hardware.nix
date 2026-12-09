@@ -1,5 +1,6 @@
-# Placeholder for the generic minimal host. The installer replaces this file
-# with the output of `nixos-generate-config` before running `nixos-install`.
+# Placeholder for the minimal host. The installer creates a GPT disk with
+# labels ESP and nixos, then replaces this file with nixos-generate-config
+# output.
 { lib, modulesPath, ... }:
 {
   imports = [

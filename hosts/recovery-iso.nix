@@ -11,8 +11,8 @@ let
   # Production controller public keys only. Empty until owner-approved
   # enrollment in hosts/laptop/ssh-keys.nix. NO synthetic keys in production;
   # synthetic keys are used only in tests. No private key is embedded.
-  controllerKeys = import ../hosts/laptop/ssh-keys.nix;
-  inventory = import ../hosts/laptop/inventory.nix { inherit lib; };
+  controllerKeys = import ./laptop/ssh-keys.nix;
+  inventory = import ./laptop/inventory.nix { inherit lib; };
 in
 {
   imports = [
@@ -75,11 +75,11 @@ in
       target = "/install";
     }
     {
-      source = ../lib;
+      source = ../modules/lib;
       target = "/lib";
     }
     {
-      source = ../hosts;
+      source = ./.;
       target = "/hosts";
     }
     {
@@ -87,8 +87,8 @@ in
       target = "/scripts";
     }
     {
-      source = ../profiles/recovery-iso.nix;
-      target = "/profiles/recovery-iso.nix";
+      source = ./recovery-iso.nix;
+      target = "/recovery-iso.nix";
     }
     {
       source = ../docs/guides/INSTALL.md;

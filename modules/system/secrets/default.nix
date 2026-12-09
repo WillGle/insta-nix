@@ -7,7 +7,7 @@
 let
   cfg = config.instaNix.secrets;
 
-  mkSystemScript = import ../../../lib/mk-script.nix {
+  mkSystemScript = import ../../lib/mk-script.nix {
     inherit pkgs lib;
     defaultDir = ./assets;
   };

@@ -5,7 +5,7 @@
   ...
 }:
 let
-  scripts = import ../../../lib/mk-home-script.nix {
+  scripts = import ../../lib/mk-home-script.nix {
     inherit pkgs lib;
     defaultDir = ./assets;
   };

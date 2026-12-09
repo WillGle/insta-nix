@@ -4,7 +4,7 @@ _: {
   # or storage policy here.
   imports = [
     ../../base/default.nix
-    ../../users/will/default.nix
+    ../../modules/users/will/default.nix
   ];
 
   primaryUser.username = "will";

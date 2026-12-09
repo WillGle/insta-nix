@@ -4,16 +4,16 @@ This page covers approved command-line tools that are **not** supplied by Nix.
 Use it only when the upstream package is a Python or Node package and you have
 verified its exact source and version.
 
-Nix packages and per-project devShells are still the default. This mechanism is
-the exception.
+Nix packages and per-project devShells are still the default. This is the
+exception.
 
-The declarative source of truth is `instaNix.developerTools.tools`. The list is
-currently empty until owner decision O08. Add approved records to host policy
-under `hosts/laptop/`. `modules/applications/developer-tools.nix` validates it.
-Only the laptop host imports the module, so recovery and minimal systems do not
-get these tools.
+The tool list is `instaNix.developerTools.tools`. It is empty until owner
+decision O08. Add approved records in `modules/profiles/will/`.
+`modules/applications/developer-tools.nix` checks them. The full `will` profile
+uses this module for both `laptop` and `will`. `minimal` and recovery do not get
+these tools.
 
-Evaluation and build never install a tool. The generated manifest is at
+Builds never install a tool. The manifest is at
 `/etc/insta-nix/developer-tools/manifest.json`.
 
 > **The production list is empty until owner decision O08.** Do not add a real

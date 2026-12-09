@@ -39,7 +39,7 @@
         inherit system;
         config.allowUnfree = true;
         overlays = [
-          (import ./overlays/common.nix)
+          (import ./pkgs/overlays.nix)
         ];
       };
 
@@ -79,7 +79,7 @@
       hostConfigs = {
         laptop = mkHost {
           hostModule = ./hosts/laptop/default.nix;
-          homeModule = ./users/will/home.nix;
+          homeModule = ./modules/users/will/home.nix;
         };
 
         laptop-base = mkHost {
@@ -90,10 +90,17 @@
           hostModule = ./hosts/minimal/default.nix;
         };
 
+        # Stage 2 of the standard install: the full desktop/user profile on the
+        # machine that hosts/minimal already installed.
+        will = mkHost {
+          hostModule = ./hosts/will/default.nix;
+          homeModule = ./modules/users/will/home.nix;
+        };
+
         # D03 custom recovery ISO (pinned official NixOS ISO modules).
         # Build: nix build .#nixosConfigurations.recovery-iso.config.system.build.isoImage
         recovery-iso = mkHost {
-          hostModule = ./profiles/recovery-iso.nix;
+          hostModule = ./hosts/recovery-iso.nix;
         };
       };
 

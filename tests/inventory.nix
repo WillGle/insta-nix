@@ -5,7 +5,7 @@
   ...
 }:
 let
-  validator = import ../lib/inventory.nix { inherit lib; };
+  validator = import ../modules/lib/inventory.nix { inherit lib; };
   base = import ../hosts/laptop/inventory.nix { inherit lib; };
   reject = value: !(builtins.tryEval value).success;
   update = changes: lib.recursiveUpdate base changes;

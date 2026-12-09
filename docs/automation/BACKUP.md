@@ -23,9 +23,10 @@ Components:
   - C01 secrets enrollment is approved
 - The owner must enable the module after those checks. An agent must not run a
   real backup or `restic init`.
-- `hosts/laptop/backup.nix` owns the proposed, disabled source list.
-  `hosts/laptop/default.nix` imports the backup module.
-- `profiles/recovery.nix` imports it only so restore tools are available.
+- `hosts/laptop/backup.nix` owns the proposed disabled source list. The shared
+  `will` profile loads the backup module; `hosts/laptop` adds the laptop
+  policy.
+- `hosts/laptop/base.nix` imports it only so restore tools are available.
   Recovery does not schedule a backup.
 - No repository is created automatically. Local repositories must already
   exist. Remote repositories are not initialized. Enrollment is explicit.

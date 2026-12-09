@@ -16,7 +16,7 @@ let
   cfg = config.instaNix.flatpak.reconcile;
   inventory = config.instaNix.flatpak;
 
-  mkScript = import ../../lib/mk-script.nix {
+  mkScript = import ../lib/mk-script.nix {
     inherit pkgs lib;
     defaultDir = ./assets;
   };

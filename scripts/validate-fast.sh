@@ -51,7 +51,7 @@ nix eval --raw \
   "git+file://$repo_root#nixosConfigurations.laptop.config.system.build.toplevel.drvPath" \
   >/dev/null
 
-for host in laptop-base minimal; do
+for host in laptop-base minimal will; do
   nix eval --raw \
     "git+file://$repo_root#nixosConfigurations.$host.config.system.build.toplevel.drvPath" \
     >/dev/null

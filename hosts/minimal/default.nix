@@ -8,10 +8,19 @@
   imports = [
     ./hardware.nix
     ../../base/default.nix
-    ../../users/will/default.nix
+    ../../modules/system/ssh
+    ../../modules/users/will/default.nix
   ];
 
   primaryUser.username = "will";
+
+  users.users.${config.primaryUser.username} = {
+    extraGroups = [
+      "wheel"
+      "networkmanager"
+    ];
+    openssh.authorizedKeys.keys = import ../laptop/ssh-keys.nix;
+  };
 
   networking.hostName = lib.mkDefault "nixos";
 
@@ -24,11 +33,6 @@
 
   # The installer deliberately creates no swap.
   swapDevices = lib.mkForce [ ];
-
-  users.users.${config.primaryUser.username}.extraGroups = [
-    "wheel"
-    "networkmanager"
-  ];
 
   # Keep the installed system small and usable on old hardware.
   documentation.enable = false;

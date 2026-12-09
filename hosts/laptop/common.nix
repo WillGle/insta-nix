@@ -9,7 +9,7 @@
     ./storage.nix
     ../../base/default.nix
     ../../modules/system/ssh
-    ../../users/will/default.nix
+    ../../modules/users/will/default.nix
   ];
 
   instaNix.inventory = import ./inventory.nix { inherit lib; };

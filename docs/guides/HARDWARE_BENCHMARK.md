@@ -91,9 +91,9 @@ Waybar polling was reduced: memory, APU, and power flow now refresh every 10 s,
 network every 20 s, and failed-unit checks every 30 s. Disk details remain
 lazy-loaded with `exec-if`, and event signals still refresh changes immediately.
 
-Optional heavy modules are host imports, not part of a shared profile. Gaming
-and LLM tooling are visible in `hosts/laptop/default.nix`; remove an import
-there if a host does not need it.
+Optional heavy modules are shared in `modules/profiles/will`. Remove an import
+there if the full profile should not own a feature. Keep machine-specific
+settings in the host.
 
 ## Before you start
 

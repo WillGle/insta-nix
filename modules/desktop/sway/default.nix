@@ -10,7 +10,7 @@ let
   themeWallpaperPath = lib.optionalString (osConfig.theme.wallpaper.source != null) (
     toString osConfig.theme.wallpaper.source
   );
-  scripts = import ../../../lib/mk-home-script.nix {
+  scripts = import ../../lib/mk-home-script.nix {
     inherit pkgs lib;
     defaultDir = ./.;
   };

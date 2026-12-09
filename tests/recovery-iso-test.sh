@@ -35,7 +35,7 @@ import sys
 source, public = map(pathlib.Path, sys.argv[1:])
 key = public.read_text().strip()
 (source / 'hosts/laptop/ssh-keys.nix').write_text('[ ' + json.dumps(key) + ' ]\n')
-profile = source / 'profiles/recovery-iso.nix'
+profile = source / 'hosts/recovery-iso.nix'
 text = profile.read_text()
 pos = text.rfind('}')
 if pos < 0:

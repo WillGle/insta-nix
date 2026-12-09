@@ -1,10 +1,17 @@
 .vscode
 result
+result-*
 .local/
 local-private/
 secrets-local/
 docs/internal/
 .agents
+
+# Python and shell tooling caches.
+__pycache__/
+*.pyc
+.ruff_cache/
+.direnv/
 
 # High-privacy generated or historical data: benchmark journals and ROCm
 # notes can contain hardware serials, MAC/BSSID, hostnames, and boot IDs.

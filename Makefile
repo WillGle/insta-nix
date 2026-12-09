@@ -2,11 +2,11 @@
 # the low-level dispatcher. The fast and release validation lanes remain
 # scripts/validate-fast.sh and scripts/validate-release.sh.
 HOST ?= laptop
-HOSTS ?= laptop laptop-base minimal
+HOSTS ?= laptop laptop-base minimal will
 FLAKE ?= git+file://$(CURDIR)
 RELEASE_ARGS ?=
 
-.PHONY: quick check build build-all switch diff update release bench-startup install test clean
+.PHONY: quick check build build-all switch diff update release bench-startup install install-minimal test clean
 
 quick:
 	./scripts/validate-fast.sh
@@ -46,6 +46,12 @@ bench-startup:
 # safety boundary.
 install:
 	./install.sh --menu
+
+# Wipes the disk, creates a 512 MiB ESP and ext4 root, formats both, and
+# installs minimal. No swap. Keep it, switch to will, or add a custom host.
+install-minimal:
+	@test -n "$(disk)" || { printf 'usage: make install-minimal disk=/dev/...\\n' >&2; exit 2; }
+	sudo ./scripts/install-minimal.sh "$(disk)"
 
 test:
 	nix build --no-link --no-update-lock-file --no-write-lock-file \
