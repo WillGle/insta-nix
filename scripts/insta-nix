@@ -32,7 +32,7 @@ case "$command" in
     (( $# == 1 )) || die 'build requires a host profile'
     [[ "$1" =~ ^[a-zA-Z0-9_-]+$ ]] || die 'invalid host profile'
     if (( ! apply )); then printf 'Plan: build profile %s from %s\n' "$1" "$repo"; exit 0; fi
-    exec nix build --no-link --no-update-lock-file --no-write-lock-file "$repo#nixosConfigurations.$1.config.system.build.toplevel" ;;
+    exec nix build --no-link --no-update-lock-file --no-write-lock-file "git+file://$repo#nixosConfigurations.$1.config.system.build.toplevel" ;;
   release)
     (( apply == 0 )) || die 'publication is not available through this command'
     (( $# > 0 )) || die 'release requires verifier arguments'

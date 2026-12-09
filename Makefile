@@ -1,15 +1,26 @@
-# Repository entrypoints. Validation stays in scripts/validate.sh.
+# Thin entrypoints. The Makefile is the human interface; scripts/insta-nix is
+# the low-level dispatcher. The fast and release validation lanes remain
+# scripts/validate-fast.sh and scripts/validate-release.sh.
 HOST ?= laptop
+HOSTS ?= laptop laptop-base minimal
 FLAKE ?= git+file://$(CURDIR)
+RELEASE_ARGS ?=
 
-.PHONY: check build switch diff update clean
+.PHONY: quick check build build-all switch diff update release bench-startup install test clean
+
+quick:
+	./scripts/validate-fast.sh
 
 check:
-	./scripts/validate.sh
+	INSTA_NIX_ROOT="$(CURDIR)" ./scripts/insta-nix check
 
 build:
-	nix build --no-link --no-write-lock-file \
-		$(FLAKE)#nixosConfigurations.$(HOST).config.system.build.toplevel
+	INSTA_NIX_ROOT="$(CURDIR)" ./scripts/insta-nix build --apply $(HOST)
+
+build-all:
+	for host in $(HOSTS); do \
+		INSTA_NIX_ROOT="$(CURDIR)" ./scripts/insta-nix build --apply $$host || exit; \
+	done
 
 switch:
 	sudo nixos-rebuild switch --flake $(FLAKE)#$(HOST)
@@ -23,6 +34,22 @@ diff:
 
 update:
 	nix flake update
+
+release:
+	./scripts/validate-release.sh $(RELEASE_ARGS)
+
+bench-startup:
+	nix develop --command ./scripts/bench/startup.sh
+
+# The verified release installer owns partitioning. It is intentionally not a
+# raw disko wrapper: the manifest, disk identity, and first-boot checks are the
+# safety boundary.
+install:
+	./install.sh --menu
+
+test:
+	nix build --no-link --no-update-lock-file --no-write-lock-file \
+		$(FLAKE)#test-host-vm
 
 clean:
 	rm -f result result-new

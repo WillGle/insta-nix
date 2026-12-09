@@ -18,3 +18,6 @@ theme/assets/
 # Generated release-gate evidence. It contains no secrets but is build output.
 release-validation.json
 release-smoke.json
+
+# Local startup benchmark output; baselines live in HARDWARE_BENCHMARK.md.
+results/

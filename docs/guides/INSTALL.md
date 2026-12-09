@@ -8,6 +8,10 @@ Replace every `<...>` value. Run the blocks in order. Stop on any error.
 The automated controller is documented in
 [`INSTALL-ORCHESTRATION.md`](../automation/INSTALL-ORCHESTRATION.md).
 
+Partitioning is handled by the installer's own provisioner, not disko, so the
+release manifest and authenticated disk identity are checked immediately before
+every disk mutation.
+
 On the custom recovery ISO, an authorized console can run
 `insta-nix-bootstrap` for a numbered menu. It lets you enter the trusted
 release digest once, verify the release, select the whole disk matching its
