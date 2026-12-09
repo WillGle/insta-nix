@@ -5,10 +5,21 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import stat
+import errno
 
 
 class RestorePlanError(ValueError):
     """Restore input is ambiguous, unsafe or cannot be inspected."""
+
+
+def _list_xattrs(entry):
+    """Return xattr names, treating unsupported filesystems as having none."""
+    try:
+        return sorted(os.listxattr(entry, follow_symlinks=False))
+    except OSError as exc:
+        if exc.errno in (errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS):
+            return []
+        raise
 
 
 def _canonical_existing(path):
@@ -38,7 +49,7 @@ def _inspect_tree(path, *, allow_symlinks=False, require_copyable=False):
             raise RestorePlanError("source has hard links that cannot be preserved")
         if require_copyable and not stat.S_ISLNK(info.st_mode) and stat.S_IMODE(info.st_mode) & 0o7000:
             raise RestorePlanError("source has special permission bits that cannot be preserved")
-        attributes = sorted(os.listxattr(entry, follow_symlinks=False))
+        attributes = _list_xattrs(entry)
         if require_copyable and attributes:
             raise RestorePlanError("source has extended attributes that cannot be preserved")
         if stat.S_ISDIR(info.st_mode):

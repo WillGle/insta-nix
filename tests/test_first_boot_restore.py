@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+import errno
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "install"))
 import first_boot_restore as restore
@@ -64,6 +65,16 @@ class RestorePlan(unittest.TestCase):
         with mock.patch.object(restore.os, "listxattr", return_value=["user.fixture"]):
             with self.assertRaisesRegex(restore.RestorePlanError, "extended attributes"):
                 restore.plan(str(self.staging), [self.mapping])
+
+    def test_unsupported_xattrs_are_treated_as_absent(self):
+        with mock.patch.object(
+            restore.os,
+            "listxattr",
+            side_effect=OSError(errno.ENOTSUP, "operation not supported"),
+        ):
+            report = restore.plan(str(self.staging), [self.mapping])
+        self.assertFalse(report["approved"])
+        self.assertEqual(report["mappings"][0]["status"], "available")
 
     def test_preview_digest_changes_when_content_changes(self):
         before = restore.plan(str(self.staging), [self.mapping])["mappings"][0]["sourceSha256"]
