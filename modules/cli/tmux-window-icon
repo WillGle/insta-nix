@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "${1:-}" in
+  nvim|vim|vi|view) printf '󰈔' ;;
+  fish|bash|zsh|sh|nu) printf '󰆍' ;;
+  yazi|ranger|nnn|lf) printf '󰉋' ;;
+  ssh|mosh) printf '󰒋' ;;
+  git|lazygit|tig) printf '󰊢' ;;
+  man|less|more) printf '󰈔' ;;
+  *) printf '▸' ;;
+esac

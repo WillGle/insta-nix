@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "${1:-}" in
+  load)
+    awk '{ printf "%.1f", $1 }' /proc/loadavg
+    ;;
+  memory)
+    awk '
+      /^MemTotal:/ { total = $2 }
+      /^MemAvailable:/ { available = $2 }
+      END {
+        if (total > 0) printf "%d%%", (total - available) * 100 / total
+        else printf "--"
+      }
+    ' /proc/meminfo
+    ;;
+  disk)
+    df -P / | awk 'NR == 2 { gsub(/%/, "", $5); printf "%s%%", $5 }'
+    ;;
+  network)
+    if command -v nmcli >/dev/null 2>&1; then
+      line="$(nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device 2>/dev/null | awk -F: '$3 == "connected" && $1 != "lo" { print; exit }')"
+      if [[ -n "$line" ]]; then
+        type="$(printf '%s' "$line" | cut -d: -f2)"
+        connection="$(printf '%s' "$line" | cut -d: -f4-)"
+        case "$type" in
+          wifi) printf '%s' "$connection" ;;
+          ethernet) printf 'eth' ;;
+          tun|wireguard) printf 'vpn' ;;
+          *) printf '%s' "$type" ;;
+        esac
+        exit 0
+      fi
+    fi
+    printf 'off'
+    ;;
+  *)
+    printf '?'
+    ;;
+esac

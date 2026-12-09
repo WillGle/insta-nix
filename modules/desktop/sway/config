@@ -1,5 +1,12 @@
 set $mod Mod4
 
+# Keymap contract:
+#   Super       = compositor/window management (Sway/Hyprland)
+#   Ctrl+Space  = tmux prefix (inside a terminal)
+#   Ctrl/Alt    = applications (readline, vim, rofi input)
+#   Tap L-Shift = fcitx5 IME toggle; hold it for normal Shift
+#   Super+Space = free after switching IME toggle to tap Shift
+
 # Keep a thin border for focus but remove window title bars.
 default_border pixel 2
 default_floating_border pixel 2
@@ -21,97 +28,175 @@ for_window [app_id="^lxqt-policykit-agent$"] floating enable
 for_window [class="^lxqt-policykit-agent$"] floating enable
 for_window [app_id="^lxqt-policykit-agent$"] move position center
 for_window [class="^lxqt-policykit-agent$"] move position center
+
+# Chromium-based browsers request keyboard shortcut inhibition in fullscreen.
+# That makes every Sway binding unusable until the app leaves fullscreen.
+# Keep compositor bindings alive; Esc/F11 still exits the app's fullscreen.
+for_window [app_id="^(brave-browser|brave-.*|chromium|google-chrome|chrome-.*)$"] shortcuts_inhibitor disable
+
 floating_modifier $mod normal
 
 # --- Apps ---
+# Terminal
 bindsym $mod+Return exec foot
-bindsym $mod+e exec foot yazi
+# App launcher
 bindsym $mod+d exec rofi-hub-menu launcher
+# Calculator
 bindsym $mod+equal exec rofi-hub-menu calc
+# Emoji picker
 bindsym $mod+period exec rofi-hub-menu emoji
+# Clipboard history
 bindsym $mod+v exec rofi-clipboard
+# Network manager
 bindsym $mod+n exec rofi-network
+# Screen time
 bindsym $mod+i exec rofi-screen-time
-bindsym Alt+Tab exec rofi-hub-menu window
+# Power menu
 bindsym $mod+Escape exec rofi-hub-menu power
+
+# Super+E is intentionally free; yazi is available as `yy` in a terminal.
+# Alt+Tab is intentionally free for applications.
 
 # --- Desktop ---
 # Toggle Waybar
 bindsym $mod+w exec ~/.local/bin/toggle-waybar
+# Monitor setup
 bindsym $mod+p exec ~/.local/bin/monitor-setup
-# Lock Screen
+# Lock screen
 bindsym $mod+l exec ~/.local/bin/theme-lock
+# Close window
 bindsym $mod+q kill
+# Toggle floating
 bindsym $mod+f floating toggle
+# Exit Sway
 bindsym $mod+Shift+e exit
 
 # --- Screen rotation ---
+# Rotate focused display
 bindsym $mod+Alt+r exec "@rotate@"
+# Reset focused display rotation
 bindsym $mod+Alt+x exec "@rotate@" --set 0
+# Rotate all displays
 bindsym $mod+Alt+Shift+r exec "@rotate@" --all
+# Set all displays to 90°
 bindsym $mod+Alt+Control+r exec "@rotate@" --all --set 1
 
 # --- Focus ---
+# Focus left
 bindsym $mod+h focus left
+# Focus right
 bindsym $mod+Right focus right
+# Focus up
 bindsym $mod+k focus up
+# Focus down
 bindsym $mod+j focus down
 
 # --- Workspaces ---
+# Workspace 1
 bindsym $mod+1 workspace number 1
+# Workspace 2
 bindsym $mod+2 workspace number 2
+# Workspace 3
 bindsym $mod+3 workspace number 3
+# Workspace 4
 bindsym $mod+4 workspace number 4
+# Workspace 5
 bindsym $mod+5 workspace number 5
+# Move window to workspace 1
 bindsym $mod+Shift+1 move container to workspace number 1; workspace number 1
+# Move window to workspace 2
 bindsym $mod+Shift+2 move container to workspace number 2; workspace number 2
+# Move window to workspace 3
 bindsym $mod+Shift+3 move container to workspace number 3; workspace number 3
+# Move window to workspace 4
 bindsym $mod+Shift+4 move container to workspace number 4; workspace number 4
+# Move window to workspace 5
 bindsym $mod+Shift+5 move container to workspace number 5; workspace number 5
 bindgesture swipe:3:left workspace next_on_output
 bindgesture swipe:3:right workspace prev_on_output
 
 # --- Touchpad ---
+# Toggle touchpad
 bindsym XF86TouchpadToggle exec "@touchpad@"
+# Toggle touchpad
 bindsym $mod+F8 exec "@touchpad@"
 
 # --- Audio and brightness ---
+# Mute audio
 bindsym --locked XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+# Volume down
 bindsym --locked XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+# Volume up
 bindsym --locked XF86AudioRaiseVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+
+# Mute microphone
 bindsym --locked XF86AudioMicMute exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+# Brightness down
 bindsym --locked XF86MonBrightnessDown exec brightnessctl set 5%-
+# Brightness up
 bindsym --locked XF86MonBrightnessUp exec brightnessctl set 5%+
 
 # --- Capture ---
+# Full screenshot
 bindsym $mod+s exec ~/.local/bin/screenshot full
+# Region screenshot
 bindsym $mod+Shift+s exec ~/.local/bin/screenshot region
+# Region screenshot to clipboard
 bindsym $mod+c exec ~/.local/bin/screenshot clip
-bindsym $mod+Ctrl+r exec ~/.local/bin/screen-rec toggle
-bindsym $mod+Shift+r exec ~/.local/bin/screen-rec region
 
-# --- Resize mode (Sway default) ---
+# Video recording is intentionally unbound; run `screen-rec` manually when needed.
+
+# --- Resize / split ---
+# Sway tiles automatically; these set the split orientation for the next window.
+
+# On US layout | is Shift+backslash, so the binding includes Shift.
+# Split side-by-side
+bindsym $mod+Shift+bar split h
+# Split stacked
+bindsym $mod+minus split v
+# Shrink width (left)
+bindsym $mod+Shift+h resize shrink width 10px
+# Grow height (down)
+bindsym $mod+Shift+j resize grow height 10px
+# Shrink height (up)
+bindsym $mod+Shift+k resize shrink height 10px
+# Grow width (right)
+bindsym $mod+Shift+l resize grow width 10px
+
+# Quick resize uses the same letters as tmux prefix+H/J/K/L.
+
+# --- Resize mode (fine adjustment) ---
+# Enter resize mode
 bindsym $mod+r mode "resize"
 mode "resize" {
-    # left will shrink the containers width
-    # right will grow the containers width
-    # up will shrink the containers height
-    # down will grow the containers height
+    # Shrink width
     bindsym Left resize shrink width 10px
+    # Grow height
     bindsym Down resize grow height 10px
+    # Shrink height
     bindsym Up resize shrink height 10px
+    # Grow width
     bindsym Right resize grow width 10px
 
+    # Shrink width by 1px
     bindsym Shift+Left resize shrink width 1px
+    # Grow height by 1px
     bindsym Shift+Down resize grow height 1px
+    # Shrink height by 1px
     bindsym Shift+Up resize shrink height 1px
+    # Grow width by 1px
     bindsym Shift+Right resize grow width 1px
 
+    # Shrink width
     bindsym h resize shrink width 10px
+    # Grow height
     bindsym j resize grow height 10px
+    # Shrink height
     bindsym k resize shrink height 10px
+    # Grow width
     bindsym l resize grow width 10px
 
+    # Exit resize mode
     bindsym Return mode "default"
+    # Exit resize mode
     bindsym Escape mode "default"
 }
