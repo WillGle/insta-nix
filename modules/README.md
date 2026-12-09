@@ -15,10 +15,13 @@ Hosts do not import feature Home Manager modules.
 | Module | Type | Owns | Used by |
 |---|---|---|---|
 | `hosts/minimal` | NixOS | UEFI installer identity and console policy | `flake.nix` |
+| `hosts/test` | NixOS module | Disposable CI host for the VM boot test | `tests/test-host-vm.nix` |
 | `hosts/laptop` | NixOS | Laptop identity, hardware composition, and host policy | `flake.nix` |
+| `hosts/laptop/backup.nix` | NixOS | Proposed Restic source allowlist and disabled production policy | `hosts/laptop/default.nix` |
+| `hosts/laptop/apps.nix` | NixOS | Laptop Flatpak inventory | `hosts/laptop/default.nix` |
 | `hosts/laptop/packages.nix` | NixOS | Host-only diagnostics, benchmarks, network, and media tools | Host |
-| `base` | NixOS | Shared headless baseline and the `primaryUser.username` option | Both hosts |
-| `users/will/default.nix` | NixOS | Account and primary-user identity | Both hosts |
+| `base` | NixOS | Shared headless baseline and the `primaryUser.username` option | Laptop, laptop-base, minimal, test |
+| `users/will/default.nix` | NixOS | Account and primary-user identity | Laptop, laptop-base, minimal, test |
 | `users/will/home.nix` | Home Manager | User identity, personal packages, and the CLI aggregator | `flake.nix` `homeModule` |
 | `users/will/packages.nix` | Home Manager | Personal application selection | `users/will/home.nix` |
 
@@ -27,7 +30,7 @@ Hosts do not import feature Home Manager modules.
 | Module | Type | Owns | Used by |
 |---|---|---|---|
 | `modules/cli` | Home Manager | Shell, terminal, and XDG aggregation | `users/will/home.nix` |
-| `modules/cli/shell` | Home Manager | Fish, Starship, FZF, Zoxide, Direnv, Fastfetch, and aliases | `modules/cli` |
+| `modules/cli/shell` | Home Manager | Fish, Starship, FZF, Zoxide, Direnv, aliases, and opt-in Fastfetch | `modules/cli` |
 | `modules/cli/terminal.nix` | Home Manager | Foot, Tmux, and Yazi | `modules/cli` |
 | `modules/cli/xdg.nix` | Home Manager | XDG folders and terminal dconf | `modules/cli` |
 
@@ -55,10 +58,10 @@ Hosts do not import feature Home Manager modules.
 | Module | Type | Owns | Used by |
 |---|---|---|---|
 | `modules/applications/flatpak.nix` | NixOS | Typed Flatpak inventory schema, validation, and generated manifest | Reconcile module |
-| `modules/applications/flatpak-reconcile.nix` | NixOS + HM import | Reconciler package, system oneshot service and timer, and user service import | `profiles/workstation.nix` |
+| `modules/applications/flatpak-reconcile.nix` | NixOS + HM import | Reconciler package, system oneshot service and timer, and user service import | `hosts/laptop` |
 | `modules/applications/flatpak-reconcile-home.nix` | Home Manager | User-scope `flatpak-reconcile` oneshot service and timer | Reconcile module |
 | `modules/applications/assets/flatpak-reconcile.sh` | Shell asset | Plan/apply/status reconciliation, remote identity, bounded retry, lock, and status | Reconcile module |
-| `modules/applications/developer-tools.nix` | NixOS + HM import | Typed external uv/npm tool schema, validation, generated manifest, and reconciler package | `profiles/workstation.nix` |
+| `modules/applications/developer-tools.nix` | NixOS + HM import | Typed external uv/npm tool schema, validation, generated manifest, and reconciler package | `hosts/laptop` |
 | `modules/applications/developer-tools-home.nix` | Home Manager | User-scope `developer-tools-reconcile` oneshot service and timer | Developer-tools module |
 | `modules/applications/assets/developer-tools-reconcile.sh` | Shell asset | Plan/apply/status reconciliation, exact versions, scoped runtime, bounded retry, lock, and status | Developer-tools module |
 
@@ -80,12 +83,12 @@ Hosts do not import feature Home Manager modules.
 | `modules/system/power/native-power.nix` | NixOS | Native profile scripts, sudo rules, services, and assets | Power module |
 | `modules/system/llm/default.nix` | NixOS | Typed model inventory and manifest, pinned `llm-pull`, local LLM packages, wrappers, and assets | `hosts/laptop` |
 | `modules/system/secrets/options.nix` | NixOS | Typed runtime credential metadata, manifest, and mode/path/password-hash assertions | Secrets module |
-| `modules/system/secrets/default.nix` | NixOS | `secret-check` and guard tools, `/etc` manifest, and password-hash wiring | `profiles/workstation.nix` |
+| `modules/system/secrets/default.nix` | NixOS | `secret-check` and guard tools, `/etc` manifest, and password-hash wiring | `hosts/laptop` |
 | `modules/system/secrets/sops.nix` | NixOS | Pinned sops-nix and age mapping, plus the boot-safe guard unit | Secrets module |
 | `modules/system/secrets/assets/secret-check.sh` | Shell asset | Consumer credential presence and metadata check plus status | Secrets module |
 | `modules/system/secrets/assets/sops-install-guard.sh` | Shell asset | Boot-safe sops provisioning and metadata-only status | Secrets module |
 | `modules/system/backup/options.nix` | NixOS | Typed backup policy and source allowlist, C01/remote/local assertions, and non-secret manifest | Backup module |
-| `modules/system/backup/default.nix` | NixOS | Packaged `insta-nix-data`, disabled-by-default scheduled oneshot, bounded timer/retry/low I/O, and restore tools | `profiles/workstation.nix`, `profiles/recovery.nix` |
+| `modules/system/backup/default.nix` | NixOS | Packaged `insta-nix-data`, disabled-by-default scheduled oneshot, bounded timer/retry/low I/O, and restore tools | `hosts/laptop/default.nix`, `profiles/recovery.nix` |
 | `modules/system/backup/assets/app-snapshot.sh` | Shell asset | C03 safe staged app and SQLite snapshots, required/optional hooks, no source changes, and interruption cleanup | Backup module `insta-nix-app-snapshot` |
 | `modules/system/gaming.nix` | NixOS | Steam, gamemode, and gaming policy | `hosts/laptop` |
 

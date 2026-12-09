@@ -7,8 +7,8 @@ Flatpak is mutable state. `nixos-rebuild switch` installs the Flatpak runtime,
 but it does not reinstall these apps.
 
 The declarative source of truth is the typed inventory in
-`profiles/workstation.nix`. `modules/applications/flatpak.nix` validates it.
-Only the workstation profile imports that module, so recovery and minimal
+`hosts/laptop/apps.nix`. `modules/applications/flatpak.nix` validates it.
+Only the laptop host imports that module, so recovery and minimal
 systems do not get the desktop app set.
 
 The generated manifest is at `/etc/insta-nix/flatpak/manifest.json`. Evaluation

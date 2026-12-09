@@ -308,7 +308,7 @@ bash /etc/nixos/install.sh "$release_metadata_dir" "$manifest_sha256" --verify
 ```
 
 Check Vault data. Confirm that an earlier boot generation can be selected from
-the console. Then deploy the full workstation profile as a normal NixOS
+the console. Then deploy the full laptop profile as a normal NixOS
 generation update.
 
 The base installation remains in the boot menu after the update. Do not format
@@ -316,7 +316,7 @@ again during the update.
 
 ## Development runtime
 
-The workstation profile includes C/C++, Python, Node.js, and Rust tools.
+The full laptop profile includes C/C++, Python, Node.js, and Rust tools.
 
 - Use `nix develop` for project-specific libraries and compiler versions.
 - To scope the native library search path to one foreign tool and its children,

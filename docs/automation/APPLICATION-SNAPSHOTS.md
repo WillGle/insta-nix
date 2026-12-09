@@ -37,7 +37,7 @@ insta-nix-app-snapshot cleanup STAGING_ROOT STAGE
 ## Application list
 
 `instaNix.backup.applications` is a list. `enabled` defaults to `false`, and no
-apps are enrolled in the workstation profile.
+apps are enrolled in the laptop backup policy.
 
 Nix generates a non-secret `/etc/insta-nix/backup/applications.json`.
 

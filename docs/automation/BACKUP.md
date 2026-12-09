@@ -23,8 +23,8 @@ Components:
   - C01 secrets enrollment is approved
 - The owner must enable the module after those checks. An agent must not run a
   real backup or `restic init`.
-- `profiles/workstation.nix` imports the module with a proposed, disabled
-  source list.
+- `hosts/laptop/backup.nix` owns the proposed, disabled source list.
+  `hosts/laptop/default.nix` imports the backup module.
 - `profiles/recovery.nix` imports it only so restore tools are available.
   Recovery does not schedule a backup.
 - No repository is created automatically. Local repositories must already
@@ -149,7 +149,7 @@ Canonicalization uses `realpath`. A missing required source blocks success. A
 missing optional source is skipped and listed in `skipped_optional`. No secret
 scanner decides that a file is safe. The owner approves every source.
 
-The disabled workstation proposal includes only:
+The disabled laptop proposal includes only:
 
 - documents
 - project source

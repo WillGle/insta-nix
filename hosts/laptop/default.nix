@@ -2,15 +2,33 @@
   config,
   pkgs,
   lib,
+  inputs,
   ...
 }:
 {
+  # The host is the composition root. Heavy or optional modules (gaming, LLM,
+  # external tools, Flatpak inventory) are imported only where the host needs
+  # them; there is no shared workstation profile that pulls everything in.
   imports = [
     ./common.nix
     ./capabilities.nix
     ./power.nix
     ./packages.nix
-    ../../profiles/workstation.nix
+    ./backup.nix
+    ./apps.nix
+    ../../modules/system/maintenance
+    ../../modules/system/hardware
+    ../../modules/system/hardware/graphics-amd.nix
+    ../../modules/system/llm
+    ../../modules/system/secrets
+    ../../modules/system/backup
+    ../../modules/system/power
+    ../../modules/system/gaming.nix
+    ../../modules/desktop/default.nix
+    ../../modules/system/development
+    ../../modules/applications/flatpak-reconcile.nix
+    ../../modules/applications/developer-tools.nix
+    inputs.rofi-hub.nixosModules.default
   ];
 
   networking = {

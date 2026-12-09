@@ -7,10 +7,11 @@ verified its exact source and version.
 Nix packages and per-project devShells are still the default. This mechanism is
 the exception.
 
-The declarative source of truth is `instaNix.developerTools.tools` in
-`profiles/workstation.nix`. `modules/applications/developer-tools.nix` validates
-it. Only the workstation profile imports the module, so recovery and minimal
-systems do not get these tools.
+The declarative source of truth is `instaNix.developerTools.tools`. The list is
+currently empty until owner decision O08. Add approved records to host policy
+under `hosts/laptop/`. `modules/applications/developer-tools.nix` validates it.
+Only the laptop host imports the module, so recovery and minimal systems do not
+get these tools.
 
 Evaluation and build never install a tool. The generated manifest is at
 `/etc/insta-nix/developer-tools/manifest.json`.
@@ -115,7 +116,7 @@ runtime libraries. Never set a global `LD_LIBRARY_PATH`.
 
 ## Services
 
-When at least one tool is enabled, the workstation profile adds a Home Manager
+When at least one tool is enabled, the laptop host adds a Home Manager
 user service and timer:
 
 - `developer-tools-reconcile.service` runs
