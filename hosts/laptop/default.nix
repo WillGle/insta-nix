@@ -41,7 +41,12 @@
     ];
   };
 
-  programs.fish.enable = true;
+  programs.fish = {
+    enable = true;
+    # Translate the NixOS environment once at build time instead of spawning
+    # bash/fenv on every interactive shell start.
+    useBabelfish = true;
+  };
 
   # Home Manager owns ll; remove the competing NixOS default.
   environment.shellAliases.ll = lib.mkForce null;
