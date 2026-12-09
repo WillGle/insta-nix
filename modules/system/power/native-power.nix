@@ -129,15 +129,20 @@ in
 
   systemd.services = {
     battery-reserve-default = {
-      description = "Set Lenovo battery reserve mode to ON";
+      description = "Set Lenovo battery reserve mode to ON at boot";
       wantedBy = [ "multi-user.target" ];
       wants = [ "systemd-udev-settle.service" ];
       after = [
         "systemd-modules-load.service"
         "systemd-udev-settle.service"
       ];
+      # Boot-only default. Keeping the oneshot active stops re-activated
+      # targets from re-running it, and ignoring unit changes keeps
+      # nixos-rebuild switch from overriding the user's toggle.
+      restartIfChanged = false;
       serviceConfig = {
         Type = "oneshot";
+        RemainAfterExit = true;
         ExecStart = "/run/current-system/sw/bin/toggle-battery-reserve on --wait 45";
         StandardOutput = "journal";
         StandardError = "journal";
@@ -145,16 +150,25 @@ in
     };
 
     cpu-default-power-profile = {
-      description = "Apply the committed native CPU power profile";
-      wantedBy = [ "graphical.target" ];
+      description = "Apply the committed native CPU power profile at boot";
+      wantedBy = [
+        "graphical.target"
+        "power-profiles-daemon.service"
+      ];
       wants = [ "power-profiles-daemon.service" ];
       after = [
         "systemd-modules-load.service"
         "power-profiles-daemon.service"
       ];
+      # Keep the boot-time apply active so rebuilds leave the selected
+      # profile alone. power-profiles-daemon rewrites governor/EPP when it
+      # restarts, so stop with it and re-apply as soon as it comes back.
+      partOf = [ "power-profiles-daemon.service" ];
+      restartIfChanged = false;
       script = "/run/current-system/sw/bin/native-power-profile --sync";
       serviceConfig = {
         Type = "oneshot";
+        RemainAfterExit = true;
         StandardOutput = "journal";
         StandardError = "journal";
       };
