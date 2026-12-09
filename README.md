@@ -1,87 +1,87 @@
 # Insta-Nix
 
-A personal NixOS setup for an AMD laptop and a small UEFI install target.
+A small, verified NixOS setup for one AMD laptop and a recovery target.
+Daily changes are fast; releases are checked, booted in a VM, and recoverable.
 
-## Start here
+## Quick start
 
-| I want to... | Read... |
+```bash
+make install        # boot the NixOS minimal ISO first
+make quick          # fast edit gate
+make switch         # apply the laptop
+insta-nix doctor    # read-only health check
+```
+
+## Commands
+
+| Command | What it does |
 |---|---|
-| Install NixOS on a machine | [`docs/guides/INSTALL.md`](./docs/guides/INSTALL.md) |
-| Add a new host | [`docs/guides/HOST_ONBOARDING.md`](./docs/guides/HOST_ONBOARDING.md) |
-| Check the machine's health | [`docs/automation/DOCTOR.md`](./docs/automation/DOCTOR.md) |
-| Find a document | [`docs/README.md`](./docs/README.md) |
+| `make install` | Verified installer: partitions the target, verifies the release, and installs the base. |
+| `make switch` | Apply the laptop configuration. |
+| `make build` | Build the laptop closure. |
+| `make build-all` | Build `laptop`, `laptop-base`, and `minimal`. |
+| `make test` | Boot the test host in a VM. |
+| `make diff` | Compare the next closure with the running system. |
+| `make update` | Update flake inputs. |
+| `make quick` | Diff, format/lint changed Nix, and evaluate all hosts. |
+| `make check` | Full local validation. |
+| `make release` | Release gate: closures, VM tests, runtime and Restic checks. |
+| `make bench-startup` | Measure Fish and Neovim startup. |
+| `make clean` | Remove build links and old generations. |
 
-## Hosts
+`make install` uses the verified release installer instead of a raw `disko`
+wrapper. Disk identity, the release manifest, and first-boot checks are the
+safety boundary. See [`docs/guides/INSTALL.md`](./docs/guides/INSTALL.md).
 
-- `laptop` — Sway desktop, Home Manager, local LLM tools, Waybar, and Rofi.
-- `laptop-base` — small recovery system used to install the laptop over SSH.
-- `minimal` — console-only NixOS for fresh installs and older hardware.
+CI builds `laptop`, `laptop-base`, and `minimal`, then boots the base test host
+in a VM.
 
-List all flake outputs:
-
-```bash
-nix flake show --no-write-lock-file git+file:///etc/nixos
-```
-
-## Install
-
-Boot the NixOS Minimal ISO and install a prebuilt, verified release. The
-[install guide](./docs/guides/INSTALL.md) covers the builder, disk checks, and
-post-reboot checks.
-
-## Check, build, and switch
-
-Run the checks and build the laptop system:
+## Daily loop
 
 ```bash
-make check
+nix develop
+make quick
 make build
+make switch
+insta-nix doctor
 ```
 
-The raw commands are:
+The pre-commit hook runs `make quick`. Use `make check` before a release change
+and `make release` on a clean commit before publishing.
+
+Git flake commands only see tracked files. Run `git add` on a new source file
+before `make quick` or `make build`.
+
+## Design principles
+
+- **Fast daily loop, strict release loop.** Do not use the release gate as the
+  edit loop.
+- **One primary machine, clear policy.** `hosts/laptop/` owns identity,
+  composition, and policy. There is no shared workstation profile.
+- **Measure performance.** Startup and resource budgets live in
+  [`docs/guides/HARDWARE_BENCHMARK.md`](./docs/guides/HARDWARE_BENCHMARK.md).
+  Fastfetch is opt-in as `ff`; Waybar polls on 10–30 second intervals.
+- **Runtime is truth.** A build does not prove a service is running. Check the
+  machine after switching.
+- **Store-managed dotfiles.** Do not replace managed files with
+  `mkOutOfStoreSymlink`.
+- **Keep modules thin.** A host imports feature modules; a module owns its
+  system side and wires its own Home Manager side.
+
+## Performance baseline
+
+Measured on the laptop:
+
+| Metric | Result |
+|---|---|
+| Fish interactive startup | ~40 ms |
+| Neovim headless startup | ~18 ms |
+
+Fish uses `useBabelfish` to translate the NixOS environment once at build time
+instead of spawning `fenv`/bash on every shell. Re-measure after `make switch`:
 
 ```bash
-./scripts/validate.sh
-nix build --no-link --no-write-lock-file \
-  git+file:///etc/nixos#nixosConfigurations.laptop.config.system.build.toplevel
-```
-
-`make` targets are `check`, `build`, `switch`, `diff`, `update`, and `clean`.
-
-`scripts/validate.sh` runs:
-
-- `git diff --check`
-- `git diff --cached --check`
-- `nix flake check` (formatting, statix, deadnix, shellcheck)
-
-Apply a new system only after `check` and `build` pass:
-
-```bash
-sudo nixos-rebuild switch --flake git+file:///etc/nixos#laptop
-```
-
-After switching, check the services you changed. A successful build does not
-prove that the new generation is running.
-
-## Health check
-
-`scripts/doctor.sh` is read-only. It reports machine health and compares the
-live system with the storage policy in `/etc/fstab`.
-
-```bash
-./scripts/doctor.sh
-./scripts/doctor.sh --json
-```
-
-See [`docs/automation/DOCTOR.md`](./docs/automation/DOCTOR.md) for profiles,
-checks, exit codes, and redaction.
-
-## Before you commit
-
-Enable the repository hook once:
-
-```bash
-git config core.hooksPath .githooks
+make bench-startup
 ```
 
 ## Layout
@@ -91,74 +91,21 @@ git config core.hooksPath .githooks
 ├── flake.nix
 ├── Makefile
 ├── install.sh
-├── base/                  # shared headless baseline
-├── hosts/                 # minimal, laptop
-├── modules/
-│   ├── cli/               # Home Manager: shell, terminal, XDG
-│   ├── desktop/           # platform, theme, Sway, Waybar, Rofi
-│   └── system/            # hardware, development, SSH, power, LLM
-├── users/will/            # account, Home Manager identity, packages
-├── pkgs/                  # custom packages and patches
-├── lib/                   # shared Nix helpers
-├── scripts/               # validation and benchmarks
-└── docs/                  # guides and archive
+├── base/          # shared headless baseline
+├── hosts/         # laptop, laptop-base, minimal, test
+├── modules/       # cli, desktop, system
+├── users/will/    # account and Home Manager identity
+├── scripts/       # validation, benchmarks, insta-nix CLI
+└── docs/          # guides and archive
 ```
 
-Rules for the layout:
-
-- `hosts/<host>/default.nix` owns the host identity, composition, and policy.
-- A NixOS module wires its own Home Manager side under
-  `home-manager.users.${config.primaryUser.username}`. Hosts do not import
-  feature Home Manager modules.
-- `primaryUser.username` is the only source of the username.
-- Keep assets next to the module that uses them.
-- Desktop integration packages live in `modules/desktop/packages.nix`.
-  Host-only tools live in `hosts/laptop/packages.nix`. Personal packages live
-  in `users/will/packages.nix`.
-
-See [`modules/README.md`](./modules/README.md) for the full module list.
-
-Git flake commands include tracked working-tree changes. Run `git add` on new
-source files before validation. Keep local state and credentials outside the
-Git source.
-
-## Release check
-
-Run `./scripts/validate-release.sh` before publishing a release. It is the
-single release gate. It runs:
-
-- static checks
-- both laptop closures
-- both VM tests
-- the runtime and Restic smoke suite
-
-It writes `release-validation.json` with one status per check. Any required
-check that is blocked fails the gate.
-
-## Who owns what
-
-- **NixOS** — system packages, services, hardware, `/etc`, and the system
-  environment.
-- **Home Manager** — user packages, shell and XDG config, and user services.
-- **Generated** — `~/.config/theme/generated/` is runtime output. Edit the
-  templates in `modules/desktop/theme/` instead.
-- **External** — settings for Pi, Zed, VS Code, and other apps not referenced
-  here are user-owned. This repo does not manage them.
-
-## Daily tools
-
-- **LLM** — `llmfit`, `llm-pull`, `llm-list`, `llm-fit`.
-- **Power** — `native-power-profile`, `toggle-battery-reserve`.
-- **Desktop** — `waybar-*` and Sway helper scripts.
-- **Rofi apps** — `rofi-hub-menu`, `rofi-calendar`, `rofi-clipboard`,
-  `rofi-keybinds`, `rofi-network`, `atomic-note` (Waybar task queue), and
-  `rofi-screen-time` (`Super+I`). These come from the `rofi-apps` NixOS
-  modules.
-- **Wallpaper** — use Nautilus **Set as Background**, `wallpaper pick`, or
-  `wallpaper set <image>`. `wallpaper set` copies the image to
-  `~/.local/state/theme/wallpapers/`, Matugen updates the palette, and swaybg
-  applies it. SDDM uses a separate image.
+`hosts/<host>/default.nix` owns the host. Modules own one feature. Assets stay
+next to the module that uses them.
 
 ## Docs
 
-[`docs/README.md`](./docs/README.md) is the documentation index.
+- [Install](./docs/guides/INSTALL.md)
+- [Host onboarding](./docs/guides/HOST_ONBOARDING.md)
+- [Doctor](./docs/automation/DOCTOR.md)
+- [Current status](./docs/automation/STATUS.md)
+- [All docs](./docs/README.md)
