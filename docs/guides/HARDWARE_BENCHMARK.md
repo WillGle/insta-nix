@@ -7,6 +7,94 @@ policy.
 `oc-curve.sh` is the one exception. It briefly applies Curve Optimizer −1,
 checks the value, then resets it before restoring the profile.
 
+## Startup and resource budgets
+
+Baseline recorded on 2026-12-10 on the laptop. Keep the AC state, power
+profile, kernel, and tool versions fixed when comparing runs. A regression over
+20% is a review trigger, not a CI failure.
+
+| Metric | Baseline | Command |
+|---|---|---|
+| Fish interactive startup | ~39 ms (median) | `fish -i -c exit` via hyperfine |
+| Neovim headless startup | ~18 ms (median) | `nvim --headless +qa` via hyperfine |
+| Boot to graphical target | 21.1 s total | `systemd-analyze time` |
+| Firmware + loader + kernel + initrd + userspace | 4.444 s + 3.264 s + 0.747 s + 4.866 s + 7.754 s | `systemd-analyze time` |
+| Current system closure | 23.5 GiB | `nix path-info -Sh /run/current-system` |
+| RAM at audit time | 27,857 MiB total, 8,295 MiB used, 19,561 MiB available | `free -m` |
+| User critical chain | 398 ms to `default.target` | `systemd-analyze --user critical-chain` |
+
+The RAM figure is from a long-lived session, not a fresh login. Treat it as a
+ceiling until a post-reboot measurement replaces it. The Fish baseline assumes
+the Babelfish `/etc/fish` generation is active; run `make switch` before
+comparing shell startup.
+
+Initial budgets, reviewed rather than enforced by CI:
+
+| Budget | Review trigger |
+|---|---|
+| Fish interactive startup | more than 20% slower than baseline |
+| Boot to graphical target | more than 10 s userspace or 20% slower |
+| System closure | more than 24 GiB or 20% larger |
+| Idle RAM after login | more than 10 GiB used |
+
+### Shell startup before and after Fastfetch
+
+Fastfetch used to run in every interactive Fish shell. It is now the `ff` alias
+only. Hyperfine, 3 warmup runs and 10 measured runs:
+
+| Variant | Mean ± σ |
+|---|---|
+| Before (Fastfetch in `interactiveShellInit`) | 253.5 ms ± 12.4 ms |
+| After (alias only, foreign-env) | 116.6 ms ± 5.0 ms (median 116.7 ms) |
+
+### Shell startup after Babelfish
+
+The NixOS Fish module used to spawn `bash`/`fenv` twice on every interactive
+shell to translate the system environment. `programs.fish.useBabelfish = true`
+translates it once at build time and sources a native Fish file instead.
+
+| Variant | Mean ± σ |
+|---|---|
+| After Fastfetch removal (foreign-env) | 116.6 ms ± 5.0 ms |
+| After Babelfish | 39.7 ms ± 2.7 ms (median 39.0 ms) |
+
+The Babelfish measurement bind-mounted the built system `/etc/fish` over the
+live one, because the live shell keeps the old configuration until the next
+`make switch`. Run `make switch` before recording a new baseline, or the
+benchmark will still measure the previous shell. Cumulative improvement from
+the original 253.5 ms is about 6.4×.
+
+The built `shellInit.fish`, `loginShellInit.fish`, and
+`interactiveShellInit.fish` are empty; the remaining startup cost is Fish's own
+theme setup and the Starship, fzf, zoxide, and direnv integrations. Treat a few
+milliseconds of variance as noise.
+
+```bash
+nix develop
+make bench-startup
+jq '.results[] | {command, median, mean}' results/startup.json
+```
+
+`results/startup.json` is local and Git-ignored. Replace the baseline above only
+after an intentional change and a fresh measurement.
+
+### User session and polling audit
+
+`systemd-analyze --user critical-chain` reached `default.target` in 398 ms. No
+application service is on that chain. The slowest user units were asynchronous:
+`polkit-agent.service` 3.231 s, `xdg-desktop-portal.service` 610 ms, and the
+timer-driven `flatpak-reconcile.service` 405 ms. Flatpak reconciliation starts
+2 minutes after the user manager and developer tools after 3 minutes, so neither
+blocks login.
+
+Waybar polling was reduced: memory, APU, and power flow now refresh every 10 s,
+network every 20 s, and failed-unit checks every 30 s. Disk details remain
+lazy-loaded with `exec-if`, and event signals still refresh changes immediately.
+
+Optional heavy modules are host imports, not part of a shared profile. Gaming
+and LLM tooling are visible in `hosts/laptop/default.nix`; remove an import
+there if a host does not need it.
+
 ## Before you start
 
 - Plug in AC power.
