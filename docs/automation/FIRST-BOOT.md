@@ -124,8 +124,9 @@ or application-level correctness.
 
 The disposable VM fixture is available as `nix build --no-link .#first-boot-vm`.
 It covers only the synthetic journal, user-scope, failure and restore cases
-listed in STATUS.md. It is not currently a required release-gate check and
-does not establish complete D05 acceptance.
+listed in the [archived ledger](../archive/STATUS-2026-12-10.md). It is not
+currently a required release-gate check and does not establish complete D05
+acceptance.
 
 ## Restore ordering and owner actions
 

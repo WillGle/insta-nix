@@ -1,9 +1,11 @@
 # Operations and recovery runbook
 
 This is an operator guide for the current implementation, not evidence of
-production enrollment or lifecycle acceptance. Check [STATUS.md](STATUS.md)
-for current limitations and owner decisions. Stop when an identity, backup,
-release signature or recovery prerequisite cannot be verified.
+production enrollment or lifecycle acceptance. Check [STATUS.md](STATUS.md) for
+current limitations and the
+[archived ledger](../archive/STATUS-2026-12-10.md) for owner decisions. Stop
+when an identity, backup, release signature or recovery prerequisite cannot be
+verified.
 
 ## Normal deployment and failed deployment
 

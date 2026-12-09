@@ -23,5 +23,6 @@ trust anchor and independent verification material in the approved artifact
 store, including a known-good copy outside the laptop. Verify the retained
 copy and its recovery before considering old artifacts for removal. Artifact
 backend, quota and retention policy still depend on owner decisions in
-[STATUS.md](STATUS.md). Do not publish, prune or remove production artifacts as
+the [archived ledger](../archive/STATUS-2026-12-10.md). Do not publish, prune
+or remove production artifacts as
 part of this plan.

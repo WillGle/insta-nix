@@ -14,7 +14,8 @@ This folder holds the tracked documentation. Put local-only notes in
 | Set up Restic backups | [`automation/BACKUP.md`](./automation/BACKUP.md) |
 | Understand backup snapshots | [`automation/APPLICATION-SNAPSHOTS.md`](./automation/APPLICATION-SNAPSHOTS.md) |
 | Understand retention and restore drills | [`automation/RETENTION-AND-RESTORE.md`](./automation/RETENTION-AND-RESTORE.md) |
-| See what work is left | [`automation/TODO.md`](./automation/TODO.md) |
+| Check the current status | [`automation/STATUS.md`](./automation/STATUS.md) |
+| See the short backlog | [`automation/TODO.md`](./automation/TODO.md) |
 | Understand module ownership | [`../modules/README.md`](../modules/README.md) |
 
 ## Guides
@@ -34,12 +35,13 @@ This folder holds the tracked documentation. Put local-only notes in
 | Topic | Document |
 |---|---|
 | Installation controller contract | [`automation/INSTALL-ORCHESTRATION.md`](./automation/INSTALL-ORCHESTRATION.md) |
-| Full task ledger and evidence | [`automation/STATUS.md`](./automation/STATUS.md) |
 
 ## Archive
 
 | Topic | Document |
 |---|---|
 | Old remote migration notes | [`archive/REMOTE_MIGRATION.md`](./archive/REMOTE_MIGRATION.md) |
+| Full task ledger through 2026-12-10 | [`archive/STATUS-2026-12-10.md`](./archive/STATUS-2026-12-10.md) |
+| Full backlog through 2026-12-10 | [`archive/TODO-2026-12-10.md`](./archive/TODO-2026-12-10.md) |
 
 ROCm investigation notes are local-only and are not tracked.

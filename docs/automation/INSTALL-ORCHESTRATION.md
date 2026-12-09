@@ -253,7 +253,7 @@ survived both attachment orders.
 
 The existing storage and install VM tests, orchestration tests, and release
 validation gate all passed. Exact commands, exit codes, cache reuse, and missing
-owner inputs are in [`STATUS.md`](./STATUS.md).
+owner inputs are in the [archived ledger](../archive/STATUS-2026-12-10.md).
 
 No fixture result authorizes a physical install.
 

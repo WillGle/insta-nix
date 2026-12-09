@@ -272,4 +272,5 @@ test time. It exercises real encryption and decryption and covers:
 - no synthetic marker in logs, status, manifests, ciphertext, or tools
 
 No real secret is inspected. Production enrollment is still an owner action,
-recorded as **BLOCKED** in [`STATUS.md`](./STATUS.md).
+recorded as **BLOCKED** in the
+[archived ledger](../archive/STATUS-2026-12-10.md).

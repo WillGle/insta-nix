@@ -26,5 +26,6 @@ verified independently. This flow has not been tested end to end. Manual rollbac
 in a clean checkout using distinct, new absolute evidence paths; it does not
 open a pull request or deploy. These operations must not
 be assumed functional from the presence of command names. The CLI does not
-replace the existing interfaces or grant privileges. See STATUS.md for test
-coverage and outstanding acceptance.
+replace the existing interfaces or grant privileges. See the
+[archived ledger](../archive/STATUS-2026-12-10.md) for test coverage and
+outstanding acceptance.
