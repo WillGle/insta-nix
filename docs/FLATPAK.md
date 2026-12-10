@@ -6,7 +6,7 @@ need it when you reinstall the machine.
 Flatpak apps are not part of the NixOS build. `nixos-rebuild switch` installs
 the Flatpak runtime, but it does not reinstall these apps.
 
-The app list is in `modules/profiles/will/apps.nix`.
+The app list is in `modules/features/flatpak/apps.nix`.
 `modules/applications/flatpak.nix` checks it. The full `will` profile uses this
 list for both `laptop` and `will`. `minimal` and recovery do not get these apps.
 
@@ -60,7 +60,8 @@ Reconciliation runs outside activation:
   `flatpak-reconcile --system --apply` 3 minutes after boot and every 12 hours.
 - **User scope:** the Home Manager timer `flatpak-reconcile.timer` runs
   `flatpak-reconcile --user --apply` 2 minutes after the user manager starts
-  and every 12 hours. It sets `HOME` and `XDG_STATE_HOME` explicitly and never
+  and every 12 hours. It is added only when the inventory has an enabled
+  user-scope ref. It sets `HOME` and `XDG_STATE_HOME` explicitly and never
   uses `sudo`.
 
 Both are oneshot units with no `Restart=`. If the machine is offline or a
@@ -87,7 +88,8 @@ Lock and status files use mode `0700`.
 
 ## Scope and versions
 
-- Flatpak is enabled system-wide in `modules/desktop/default.nix`.
+- Flatpak is enabled system-wide by the desktop feature
+  (`modules/desktop/default.nix`).
 - User apps use **user scope**. Signal uses **system scope**.
 - Scope is recorded for each entry. It is never inferred or changed
   automatically.

@@ -31,9 +31,10 @@ Add these files:
 | `default.nix` | Host name, user, firewall, mounts, swap, groups, boot loader, Nix settings, and udev rules. |
 | `packages.nix` (optional) | Tools for this machine only. Shared tools live in `modules/profiles/will/packages.nix`. |
 
-Do not create a `home.nix` in the host folder. The NixOS module wires Home
-Manager under `home-manager.users.${config.primaryUser.username}`. Keep assets
-next to the module that uses them.
+Do not create a `home.nix` in the host folder. Home Manager configuration lives
+in `modules/features/<name>/home.nix` and `modules/users/`. The flake assembles
+those modules into the host's `homeModules` list. Keep assets next to the module
+that uses them.
 
 ## 2. Write `hosts/<host-id>/default.nix`
 
@@ -65,7 +66,13 @@ without checking them first.
 nixosConfigurations.<host-id> = mkHost {
   hostModule = ./hosts/<host-id>/default.nix;
   # Omit this if the machine does not need Home Manager.
-  homeModule = ./modules/users/will/home.nix;
+  homeModules = [
+    ./modules/users/will/home.nix
+    ./modules/features/shell/home.nix
+    ./modules/features/desktop/home.nix
+    ./modules/features/flatpak/home.nix
+    ./modules/features/developer-tools/home.nix
+  ];
 };
 ```
 

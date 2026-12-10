@@ -8,7 +8,6 @@ let
   inherit (lib)
     mkIf
     mkOption
-    optionals
     types
     ;
 
@@ -123,7 +122,6 @@ let
     }) tools;
   };
 
-  hasTools = lib.any (entry: entry.enable) tools;
 in
 {
   options.instaNix.developerTools = {
@@ -206,11 +204,5 @@ in
     environment.etc."insta-nix/developer-tools/manifest.json".text = builtins.toJSON manifest;
 
     environment.systemPackages = [ reconciler ];
-
-    # The timer runs only after at least one approved tool exists, so an empty
-    # manifest leaves no periodic network activity.
-    home-manager.users.${config.primaryUser.username}.imports = optionals hasTools [
-      ./developer-tools-home.nix
-    ];
   };
 }

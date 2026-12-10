@@ -3,7 +3,6 @@
 {
   imports = [
     ./packages.nix
-    ../../cli
   ];
 
   home = {

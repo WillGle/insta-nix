@@ -9,7 +9,6 @@ let
     getExe
     mkIf
     mkOption
-    optionals
     types
     ;
 
@@ -38,7 +37,6 @@ let
     };
   };
 
-  hasUserApps = lib.any (app: app.enable && app.scope == "user") inventory.apps;
   hasSystemApps = lib.any (app: app.enable && app.scope == "system") inventory.apps;
 in
 {
@@ -124,9 +122,5 @@ in
         RandomizedDelaySec = "5min";
       };
     };
-
-    home-manager.users.${config.primaryUser.username}.imports = optionals hasUserApps [
-      ./flatpak-reconcile-home.nix
-    ];
   };
 }

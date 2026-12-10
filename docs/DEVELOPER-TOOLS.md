@@ -8,10 +8,10 @@ Nix packages and per-project devShells are still the default. This is the
 exception.
 
 The tool list is `instaNix.developerTools.tools`. It is empty until owner
-decision O08. Add approved records in `modules/profiles/will/`.
+decision O08. Add approved records in `modules/features/developer-tools/`.
 `modules/applications/developer-tools.nix` checks them. The full `will` profile
-uses this module for both `laptop` and `will`. `minimal` and recovery do not get
-these tools.
+uses this feature for both `laptop` and `will`. `minimal` and recovery do not
+get these tools.
 
 Builds never install a tool. The manifest is at
 `/etc/insta-nix/developer-tools/manifest.json`.

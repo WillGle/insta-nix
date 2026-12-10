@@ -2,13 +2,14 @@
 
 This page lists who owns what. Each `default.nix` is a module entrypoint.
 
-A NixOS module that owns a Home Manager side wires it itself:
+Features split their two module systems:
 
-```nix
-home-manager.users.${config.primaryUser.username}.imports = [ ./home.nix ];
-```
+- `modules/features/<name>/default.nix` is a NixOS module.
+- `modules/features/<name>/home.nix` is a Home Manager module.
 
-Hosts do not import feature Home Manager modules.
+Neither side writes `home-manager.users`. The flake assembles the per-user
+module list (`homeModules`) for a host. See
+[`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) for the dependency rules.
 
 ## Hosts and user
 
@@ -21,19 +22,28 @@ Hosts do not import feature Home Manager modules.
 | `hosts/laptop/base.nix` | NixOS | Recovery/base system with backup restore tools | `flake.nix` |
 | `hosts/recovery-iso` | NixOS | Custom UEFI recovery ISO | `flake.nix`, `tests/recovery-iso-test.sh` |
 | `hosts/laptop/backup.nix` | NixOS | Proposed Restic source list, disabled | `hosts/laptop/default.nix` |
-| `modules/profiles/will` | NixOS | Shared full desktop and user stack | `hosts/laptop`, `hosts/will` |
-| `modules/profiles/will/apps.nix` | NixOS | Full-profile Flatpak app list | `modules/profiles/will` |
+| `modules/profiles/will` | NixOS | Composes the five features and shared full-profile policy | `hosts/laptop`, `hosts/will` |
 | `modules/profiles/will/packages.nix` | NixOS | Shared diagnostics, network, and media tools | `modules/profiles/will` |
 | `base` | NixOS | Shared headless baseline and the `primaryUser.username` option | Laptop, laptop-base, minimal, test |
 | `modules/users/will/default.nix` | NixOS | Account and primary-user identity | Laptop, laptop-base, minimal, test; `will` via minimal |
-| `modules/users/will/home.nix` | Home Manager | User identity, personal packages, and the CLI aggregator | `flake.nix` `homeModule` for laptop and will |
+| `modules/users/will/home.nix` | Home Manager | User identity and personal packages | `flake.nix` `homeModules` for laptop and will |
 | `modules/users/will/packages.nix` | Home Manager | Personal application selection | `modules/users/will/home.nix` |
+
+## Features
+
+| Module | Type | Owns | Used by |
+|---|---|---|---|
+| `modules/features/shell` | NixOS + Home Manager | Login shell, Babelfish, and the `modules/cli` Home Manager aggregator | `modules/profiles/will`, `homeModules` |
+| `modules/features/desktop` | NixOS + Home Manager | Desktop platform, theme, session, Sway, Waybar, Rofi, and Blueman dconf | `modules/profiles/will`, `homeModules` |
+| `modules/features/rofi-apps` | NixOS + Home Manager | Enables the upstream `rofi-hub` app set for system or user scope | `modules/profiles/will` (NixOS side) |
+| `modules/features/flatpak` | NixOS + Home Manager | Flatpak inventory, system reconciliation, and user reconciliation | `modules/profiles/will`, `homeModules` |
+| `modules/features/developer-tools` | NixOS + Home Manager | External uv/npm manifest and user reconciliation | `modules/profiles/will`, `homeModules` |
 
 ## CLI
 
 | Module | Type | Owns | Used by |
 |---|---|---|---|
-| `modules/cli` | Home Manager | Shell, terminal, and XDG aggregation | `modules/users/will/home.nix` |
+| `modules/cli` | Home Manager | Shell, terminal, and XDG aggregation | `modules/features/shell/home.nix` |
 | `modules/cli/shell` | Home Manager | Fish, Starship, FZF, Zoxide, Direnv, aliases, and opt-in Fastfetch | `modules/cli` |
 | `modules/cli/terminal.nix` | Home Manager | Foot, Tmux, and Yazi | `modules/cli` |
 | `modules/cli/xdg.nix` | Home Manager | XDG folders and terminal dconf | `modules/cli` |
@@ -42,11 +52,11 @@ Hosts do not import feature Home Manager modules.
 
 | Module | Type | Owns | Used by |
 |---|---|---|---|
-| `modules/desktop/default.nix` | NixOS | SDDM, audio, input method, portal, Qt, nix-ld, MIME defaults, desktop platform, and the HM `home.nix` wiring | Hosts with a desktop |
+| `modules/desktop/default.nix` | NixOS | SDDM, audio, input method, portal, Qt, nix-ld, MIME defaults, and the desktop platform | `modules/features/desktop` |
 | `modules/desktop/mime.nix` | NixOS | System MIME defaults in `/etc/xdg/mimeapps.list` | Desktop default |
-| `modules/desktop/home.nix` | Home Manager | Theme, session, input method, Sway, Waybar, and Rofi | Desktop default |
+| `modules/desktop/home.nix` | Home Manager | Theme, session, input method, Sway, Waybar, and Rofi | `modules/features/desktop/home.nix` |
 | `modules/desktop/packages.nix` | NixOS | Desktop integration packages, fonts, cursors, and the Rofi override | Desktop default |
-| `modules/desktop/bluetooth.nix` | NixOS + HM dconf | Blueman service, D-Bus and systemd packages, and the dconf plugin list | Desktop default |
+| `modules/desktop/bluetooth.nix` | NixOS | Blueman service, D-Bus, and systemd packages | Desktop default |
 | `modules/desktop/session.nix` | Home Manager | Wallpaper portal, Dunst, Udiskie, Blueman, Cliphist, and Polkit user services | Desktop home |
 | `modules/desktop/theme/default.nix` | NixOS | Theme option schema and assertions | Desktop default |
 | `modules/desktop/theme/defaults.nix` | Nix | Default color, font, cursor, and wallpaper values | Theme default |
@@ -61,12 +71,12 @@ Hosts do not import feature Home Manager modules.
 
 | Module | Type | Owns | Used by |
 |---|---|---|---|
-| `modules/applications/flatpak.nix` | NixOS | Typed Flatpak inventory schema, validation, and generated manifest | Reconcile module |
-| `modules/applications/flatpak-reconcile.nix` | NixOS + HM import | Reconciler package, system oneshot service and timer, and user service import | `modules/profiles/will` |
-| `modules/applications/flatpak-reconcile-home.nix` | Home Manager | User-scope `flatpak-reconcile` oneshot service and timer | Reconcile module |
+| `modules/applications/flatpak.nix` | NixOS | Typed Flatpak inventory schema, validation, and generated manifest | Flatpak feature |
+| `modules/applications/flatpak-reconcile.nix` | NixOS | Reconciler package, system oneshot service, and timer | `modules/features/flatpak` |
+| `modules/applications/flatpak-reconcile-home.nix` | Home Manager | User-scope `flatpak-reconcile` oneshot service and timer | `modules/features/flatpak/home.nix` |
 | `modules/applications/assets/flatpak-reconcile.sh` | Shell asset | Plan/apply/status reconciliation, remote identity, bounded retry, lock, and status | Reconcile module |
-| `modules/applications/developer-tools.nix` | NixOS + HM import | Typed external uv/npm tool schema, validation, generated manifest, and reconciler package | `modules/profiles/will` |
-| `modules/applications/developer-tools-home.nix` | Home Manager | User-scope `developer-tools-reconcile` oneshot service and timer | Developer-tools module |
+| `modules/applications/developer-tools.nix` | NixOS | Typed external uv/npm tool schema, validation, generated manifest, and reconciler package | `modules/features/developer-tools` |
+| `modules/applications/developer-tools-home.nix` | Home Manager | User-scope `developer-tools-reconcile` oneshot service and timer | `modules/features/developer-tools/home.nix` |
 | `modules/applications/assets/developer-tools-reconcile.sh` | Shell asset | Plan/apply/status reconciliation, exact versions, scoped runtime, bounded retry, lock, and status | Developer-tools module |
 
 ## System
@@ -96,6 +106,9 @@ Hosts do not import feature Home Manager modules.
 | `modules/system/backup/default.nix` | NixOS | Packaged `insta-nix-data`, disabled-by-default scheduled oneshot, bounded timer/retry/low I/O, and restore tools | `modules/profiles/will`, `hosts/laptop/base.nix` |
 | `modules/system/backup/assets/app-snapshot.sh` | Shell asset | C03 safe staged app and SQLite snapshots, required/optional hooks, no source changes, and interruption cleanup | Backup module `insta-nix-app-snapshot` |
 | `modules/system/gaming.nix` | NixOS | Steam, gamemode, and gaming policy | `modules/profiles/will` |
+
+`modules/system/maintenance` is the remaining module that wires its own Home
+Manager side. It predates the feature split and is not a reusable feature yet.
 
 ## Shared helpers
 

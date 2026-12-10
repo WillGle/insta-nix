@@ -25,6 +25,7 @@
 
   outputs =
     {
+      self,
       nixpkgs,
       nixpkgs-unstable,
       home-manager,
@@ -35,6 +36,13 @@
       inherit (nixpkgs) lib;
       pkgs = nixpkgs.legacyPackages.${system};
 
+      # Application outputs may include unfree packages. The NixOS hosts already
+      # allow unfree; keep the check/devShell package set unchanged.
+      pkgsForApps = import nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+      };
+
       pkgsUnstable = import nixpkgs-unstable {
         inherit system;
         config.allowUnfree = true;
@@ -43,15 +51,14 @@
         ];
       };
 
-      mkHomeModule = homeOverlay: { config, ... }: {
+      mkHomeModule = homeModules: { config, ... }: {
         home-manager = {
           useGlobalPkgs = true;
           useUserPackages = true;
           backupFileExtension = "backup";
-          users.${config.primaryUser.username}.imports = [ homeOverlay ];
+          users.${config.primaryUser.username}.imports = homeModules;
           extraSpecialArgs = {
-            inherit inputs;
-            inherit pkgsUnstable;
+            inherit inputs self pkgsUnstable;
           };
         };
       };
@@ -59,27 +66,34 @@
       mkHost =
         {
           hostModule,
-          homeModule ? null,
+          homeModules ? [ ],
         }:
         lib.nixosSystem {
           inherit system;
           specialArgs = {
-            inherit inputs;
-            inherit pkgsUnstable;
+            inherit inputs self pkgsUnstable;
           };
           modules = [
             hostModule
           ]
-          ++ lib.optionals (homeModule != null) [
+          ++ lib.optionals (homeModules != [ ]) [
             home-manager.nixosModules.home-manager
-            (mkHomeModule homeModule)
+            (mkHomeModule homeModules)
           ];
         };
+
+      willHomeModules = [
+        ./modules/users/will/home.nix
+        ./modules/features/shell/home.nix
+        ./modules/features/desktop/home.nix
+        ./modules/features/flatpak/home.nix
+        ./modules/features/developer-tools/home.nix
+      ];
 
       hostConfigs = {
         laptop = mkHost {
           hostModule = ./hosts/laptop/default.nix;
-          homeModule = ./modules/users/will/home.nix;
+          homeModules = willHomeModules;
         };
 
         laptop-base = mkHost {
@@ -94,7 +108,7 @@
         # machine that hosts/minimal already installed.
         will = mkHost {
           hostModule = ./hosts/will/default.nix;
-          homeModule = ./modules/users/will/home.nix;
+          homeModules = willHomeModules;
         };
 
         # D03 custom recovery ISO (pinned official NixOS ISO modules).
@@ -303,7 +317,8 @@
               bash ${./tests/release-publishing-test.sh}
               touch $out
             '';
-      };
+      }
+      // (import ./tests/features.nix { inherit lib pkgs inputs; });
     in
     {
       devShells.x86_64-linux.default = pkgs.mkShell {
@@ -324,6 +339,13 @@
 
       packages.x86_64-linux = {
         inherit (pkgs) nixos-install-tools;
+
+        # Application packages stay independent of hosts and modules. Overlays
+        # are reserved for true package overrides such as blueman.
+        lightworks = pkgsForApps.callPackage ./pkgs/lightworks { pkgs = pkgsForApps; };
+        misterdownloadmanager = pkgsForApps.callPackage ./pkgs/misterdownloadmanager { };
+        surf = pkgsForApps.callPackage ./pkgs/surf { };
+
         recovery-test-qemu = pkgs.qemu;
         recovery-test-ovmf = pkgs.OVMF.fd;
         recovery-test-iso-tools = pkgs.buildEnv {
@@ -344,6 +366,32 @@
       };
 
       checks.x86_64-linux = checks;
+
+      nixosModules = {
+        shell = ./modules/features/shell/default.nix;
+        desktop = ./modules/features/desktop/default.nix;
+        rofi-apps = {
+          imports = [
+            inputs.rofi-hub.nixosModules.default
+            ./modules/features/rofi-apps/default.nix
+          ];
+        };
+        flatpak = ./modules/features/flatpak/default.nix;
+        developer-tools = ./modules/features/developer-tools/default.nix;
+      };
+
+      homeManagerModules = {
+        shell = ./modules/features/shell/home.nix;
+        desktop = ./modules/features/desktop/home.nix;
+        rofi-apps = {
+          imports = [
+            inputs.rofi-hub.homeManagerModules.default
+            ./modules/features/rofi-apps/home.nix
+          ];
+        };
+        flatpak = ./modules/features/flatpak/home.nix;
+        developer-tools = ./modules/features/developer-tools/home.nix;
+      };
 
       nixosConfigurations = hostConfigs;
     };

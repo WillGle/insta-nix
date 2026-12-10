@@ -31,8 +31,6 @@ in
     ./mime.nix
   ];
 
-  home-manager.users.${config.primaryUser.username}.imports = [ ./home.nix ];
-
   services = {
     flatpak.enable = true;
     upower.enable = true;

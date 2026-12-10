@@ -1,4 +1,12 @@
-{ pkgs, pkgsUnstable, ... }:
+{
+  pkgs,
+  pkgsUnstable,
+  self,
+  ...
+}:
+let
+  system = pkgs.stdenv.hostPlatform.system;
+in
 {
   # Personal applications belong to the user profile. Genuinely system-wide
   # tools, services, and desktop integration live in environment.systemPackages
@@ -24,13 +32,13 @@
     pkgsUnstable.xournalpp
 
     # Downloads
-    misterdownloadmanager
+    self.packages.${system}.misterdownloadmanager
 
     # Media apps
     evince
     guvcview
     imv
-    lightworks-with-desktop
+    self.packages.${system}.lightworks
     loupe
     vlc
     tauon

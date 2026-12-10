@@ -4,12 +4,7 @@ _final: prev: {
   blueman = prev.callPackage ../pkgs/blueman {
     inherit (prev) blueman;
   };
-
-  # Lightworks wrapper that adds the official desktop file and icon.
-  lightworks-with-desktop = prev.callPackage ../pkgs/lightworks {
-    pkgs = prev;
-  };
-
-  # Mister Download Manager, packaged from the upstream AppImage.
-  misterdownloadmanager = prev.callPackage ../pkgs/misterdownloadmanager { };
 }
+
+# fcitx5 is not an overlay: its wrapper depends on the configured addon list,
+# so the desktop module overrides `i18n.inputMethod.package` instead.
