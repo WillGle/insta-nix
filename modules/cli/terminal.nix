@@ -138,13 +138,13 @@ in
           {
             prepend_preloaders = [
               {
-                name = raw;
+                mime = raw;
                 run = "magick";
               }
             ];
             prepend_previewers = [
               {
-                name = raw;
+                mime = raw;
                 run = "magick";
               }
             ];
