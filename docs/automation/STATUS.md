@@ -2,9 +2,8 @@
 
 Updated: 2026-12-10
 
-This page shows the current state. Old evidence is in the
-[archived ledger](../archive/STATUS-2026-12-10.md). Do not use old records as
-proof for this checkout.
+This page shows the current state. Verification must be reproducible from this
+checkout.
 
 ## Current state
 
@@ -13,8 +12,17 @@ proof for this checkout.
 - The last clean release gate passed on commit
   `a4071ea336d29c66c853af9ca0309f1885e6106a`. It covered static validation,
   both laptop closures, KVM VM tests, runtime smoke, and Restic checks.
-- A full gate on a dirty worktree passed 29/29 checks on 2026-12-10. It is not
-  clean release evidence. Rerun it before release.
+- Local validation passes on this checkout. The release gate still needs a run
+  on the current HEAD before release.
+- `install/` keeps only the verified installer, release checks, inventory, and
+  backup data tool. The disabled first-boot, deployment, orchestration, and
+  known-good stack was removed with its tests and docs.
+- The historical archive was removed; Git history keeps it.
+- `shell`, `desktop`, `rofi-apps`, `flatpak`, and `developer-tools` are features
+  with separate NixOS and Home Manager modules. The profile composes them; the
+  flake exposes the modules and the app packages.
+- Overlays are reserved for true overrides. `lightworks`,
+  `misterdownloadmanager`, and `surf` are flake packages.
 - Production backup, release publishing, secrets enrollment, and physical
   install are still disabled or unverified.
 - Daily loop: `make quick` (about 20 seconds), `make build`, `make switch`, and
@@ -26,7 +34,8 @@ proof for this checkout.
 - Release gate: `make release` or `./scripts/validate-release.sh`.
 - CI: pull requests run static checks and the test host VM. Pushes to `main`,
   tags, and manual runs use the full release gate. Deep VM tests run weekly or
-  manually. A hosted run of the new split is still pending.
+  manually for monitor, Vault, and the recovery ISO. A hosted run of the split
+  is still pending.
 - Startup and resource budgets are in
   [`../guides/HARDWARE_BENCHMARK.md`](../guides/HARDWARE_BENCHMARK.md).
 
@@ -34,42 +43,35 @@ proof for this checkout.
 
 | Area | Remaining work |
 |---|---|
-| D04 | Real recovery-ISO install, strict controller SSH, owner physical reboot/acceptance |
-| D05 | Production first-boot enrollment restore, approval, and acceptance |
+| Release | Rerun the full release gate on the current HEAD |
 | E01 | Hosted CI evidence for token-created dependency candidates |
-| E02 | Production controller, approved deployment, rollback, and retention evidence |
-| E03 | Approved known-good GC root, theme retention, offline alerts |
-| F02 | Full lifecycle fixture, signed release, physical acceptance |
 | O01–O03, O06–O10 | Owner policy, identity, repository, trust-anchor, and deployment decisions |
 
-The detailed checklist is in [`TODO.md`](./TODO.md). Resolve owner inputs from
-the archived ledger; do not guess missing identities or policy approvals.
+The detailed checklist is in [`TODO.md`](./TODO.md). Do not guess missing
+identities or policy approvals.
 
 ## Verification log
 
-Add only current, reproducible entries here. When an entry is superseded, move
-the full evidence to the archive instead of growing this page.
+Add only current, reproducible entries here. Remove superseded entries instead
+of growing this page.
 
 | Date | Check | Result |
 |---|---|---|
-| 2026-12-10 | `make quick` after the fast-lane refactor | pass, ~20 s |
-| 2026-12-10 | `make quick` on the committed tree | pass, ~15 s |
-| 2026-12-10 | `make check` (full local validation) | pass, 2m14 s |
-| 2026-12-10 | `make check` on the committed tree | pass, 1m46 s (cached checks) |
-| 2026-12-10 | `make build` (laptop closure) | pass |
-| 2026-12-10 | `make build` on the committed tree | pass, ~11 s |
-| 2026-12-10 | fish startup before/after Fastfetch and Babelfish | 253.5 ms → 116.7 ms → 39.0 ms (hyperfine median, 10 runs) |
-| 2026-12-10 | `test-host-vm` (test host boot) | pass |
-| 2026-12-10 | `make build-all` (laptop, laptop-base, minimal) | pass |
-| 2026-12-10 | `make check` after the two-stage profile change | pass, 9 flake checks; evaluates `will` |
-| 2026-12-10 | `make build-all` (laptop, laptop-base, minimal, will) | pass |
-| 2026-12-10 | `make test` (test host VM) | pass |
-| 2026-12-10 | `bash -n scripts/install-minimal.sh` | pass |
+| 2026-12-10 | `make check` after the feature split | pass; 5 feature checks added to the gate |
+| 2026-12-10 | `make build-all` after the feature split | pass: laptop, laptop-base, minimal, will |
+| 2026-12-10 | `make test` after the feature split | pass |
+| 2026-12-10 | Feature checks (`feature-shell`, `feature-desktop`, `feature-rofi-apps`, `feature-flatpak`, `feature-developer-tools`) | pass |
+| 2026-12-10 | Flake package outputs (`lightworks`, `misterdownloadmanager`, `surf`) | evaluate |
+| 2026-12-10 | `make quick` after the feature split | pass |
+| 2026-12-10 | `make quick` after the tree cleanup | pass |
+| 2026-12-10 | `make check` after the tree cleanup | pass, 6 flake checks; includes the synthetic release-publishing test |
+| 2026-12-10 | `make build-all` after the tree cleanup | pass: laptop, laptop-base, minimal, will |
+| 2026-12-10 | `make test` after the tree cleanup | pass |
+| 2026-12-10 | `actionlint` after workflow cleanup | pass |
+| 2026-12-10 | Docs link check | 0 broken |
+| 2026-12-10 | Fish startup after Fastfetch removal and Babelfish | 253.5 ms → 116.7 ms → 39.0 ms (hyperfine median, 10 runs) |
 | 2026-12-10 | Waybar/user-session audit | no login-critical app service; expensive module intervals increased |
-| 2026-12-10 | Full release gate on the pre-commit dirty worktree | pass, 29/29 required; `commit: dirty-or-unavailable`; hardware acceptance not run |
-| 2026-12-10 | First-boot restore unit tests | 74 pass; ENOTSUP xattrs treated as absent |
-| 2026-12-10 | Workflow syntax (`actionlint`) | pass; CI split into PR, release, and deep lanes |
 
 `make switch` was not run: it needs the owner's sudo password. The Fish
-after-measurement uses the built system `/etc/fish` bind-mounted before switch;
-the live shell still uses the previous configuration.
+measurement binds the built system `/etc/fish` over the live one; the live
+shell still uses the previous configuration.

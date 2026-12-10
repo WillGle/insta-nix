@@ -141,8 +141,8 @@ before `make quick` or `make build`.
   machine after switching.
 - **Keep dotfiles in the Nix store.** Do not replace managed files with
   `mkOutOfStoreSymlink`.
-- **Keep modules small.** A host imports feature modules; a module owns its
-  system side and wires its own Home Manager side.
+- **Keep modules small.** A host imports a profile; a profile composes feature
+  modules; a feature owns its NixOS and Home Manager sides separately.
 
 ## Performance baseline
 
@@ -169,12 +169,12 @@ make bench-startup
 ├── install.sh
 ├── base/          # shared headless baseline
 ├── hosts/         # laptop, laptop-base, minimal, recovery ISO, test, will
-├── install/       # verified installer and lifecycle
-├── modules/       # cli, desktop, profiles, system, users, lib
+├── install/       # verified release installer and backup data tool
+├── modules/       # cli, desktop, features, profiles, system, users, lib
 ├── pkgs/          # packages and overlays
 ├── scripts/       # validation, benchmarks, insta-nix CLI
 ├── tests/         # unit, shell, and VM evidence
-└── docs/          # guides and archive
+└── docs/          # guides and automation
 ```
 
 `hosts/<host>/default.nix` owns the host. Modules own one feature. Assets stay
@@ -183,6 +183,7 @@ next to the module that uses them.
 ## Docs
 
 - [Install](./docs/guides/INSTALL.md)
+- [Architecture](./docs/ARCHITECTURE.md)
 - [Host onboarding](./docs/guides/HOST_ONBOARDING.md)
 - [Doctor](./docs/automation/DOCTOR.md)
 - [Current status](./docs/automation/STATUS.md)

@@ -16,7 +16,11 @@ This folder holds the tracked documentation. Put local-only notes in
 | Understand retention and restore drills | [`automation/RETENTION-AND-RESTORE.md`](./automation/RETENTION-AND-RESTORE.md) |
 | Check the current status | [`automation/STATUS.md`](./automation/STATUS.md) |
 | See the short backlog | [`automation/TODO.md`](./automation/TODO.md) |
+| Use the `insta-nix` CLI | [`automation/CLI.md`](./automation/CLI.md) |
+| Operate and recover a machine | [`automation/RUNBOOK.md`](./automation/RUNBOOK.md) |
+| Update dependencies | [`automation/DEPENDENCY-UPDATES.md`](./automation/DEPENDENCY-UPDATES.md) |
 | Understand module ownership | [`../modules/README.md`](../modules/README.md) |
+| Understand the layer rules | [`ARCHITECTURE.md`](./ARCHITECTURE.md) |
 
 ## Guides
 

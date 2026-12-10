@@ -2,8 +2,7 @@
 
 Updated: 2026-12-10
 
-This is the current backlog. Old details are in the
-[archived TODO](../archive/TODO-2026-12-10.md). Keep this page short.
+This is the current backlog. Keep this page short.
 
 Rule: keep it simple. Reuse existing interfaces. Do not add a component when a
 script or host policy already does the job.
@@ -24,59 +23,40 @@ script or host policy already does the job.
 - [x] Add the standard `make install-minimal` bootstrap and SSH key injection.
 - [x] Formalize the two-stage flow: minimal bootstrap, then optional full
       `will` profile.
+- [x] Remove the disabled first-boot, deployment, orchestration, and known-good
+      stack from `install/` and its tests/docs.
 - [x] Add `make install`, `make build-all`, and `make test` as thin Makefile
       entrypoints.
 - [x] Add a disposable `test` host and a VM test for CI.
 - [x] Audit user-session startup, Waybar polling, closure size, RAM, and boot
       time; record budgets and adjust polling intervals.
+- [x] Split `shell`, `desktop`, `rofi-apps`, `flatpak`, and `developer-tools`
+      into NixOS and Home Manager feature modules with per-feature checks.
+- [x] Expose `lightworks`, `misterdownloadmanager`, and `surf` as flake
+      packages; keep overlays for real overrides only.
 - [x] Keep dotfiles store-managed; do not add `mkOutOfStoreSymlink`.
 
 ## Open work
 
-### CI
+### Release
 
+- [ ] Rerun the full release gate on the current HEAD.
 - [ ] Prove the hosted pull-request, release, and deep-validation workflows
       pass on the release checkout.
 - [ ] Extend `test-host-vm` beyond the shared base to the laptop/will profile.
 
-### D04 — Recovery and physical installation
+### Performance
 
-- [ ] Run both attachment-order installs with the actual recovery ISO and
-      release builder.
-- [ ] Enroll production trust, signing key, SSH host identity, and operator
-      account.
-- [ ] Obtain owner physical install, reboot, reconnect, and Vault-sentinel
-      acceptance.
-
-### D05 — First boot and restore
-
-- [ ] Complete production first-boot enrollment, approved restore, and
-      acceptance.
-- [ ] Keep the bootstrap OS usable when external services are unavailable.
+- [ ] Extend the default startup baseline beyond Fish and Neovim. Cover
+      Starship, tmux, foot, and Yazi, then record the results in
+      `docs/guides/HARDWARE_BENCHMARK.md`.
 
 ### E01 — Dependency candidates
 
 - [ ] Prove a token-created update PR triggers hosted validation.
 - [ ] Keep candidates lockfile-only, one input per PR, and never auto-merge.
 
-### E02 — Deployment and rollback
-
-- [ ] Enroll the production controller and approved deployment policy.
-- [ ] Prove health-gated deployment and verified rollback on the target.
-
-### E03 — Retention and monitoring
-
-- [ ] Protect the known-good generation and release artifacts with an approved
-      GC root and retention plan.
-- [ ] Finish theme retention and offline alert evidence.
-
-### F02 — Lifecycle acceptance
-
-- [ ] Run the combined lifecycle fixture with a signed release.
-- [ ] Record owner physical acceptance or explicitly mark it NOT RUN.
-- [ ] Keep runbooks current for install, backup, upgrade, and recovery.
-
 ### Owner inputs
 
-- [ ] O01, O02, O03, O06, O07, O08, O09, O10 from the archived ledger.
+- [ ] O01, O02, O03, O06, O07, O08, O09, O10 remain open.
       O04 and O05 are already decided.
