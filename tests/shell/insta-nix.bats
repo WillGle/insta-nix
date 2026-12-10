@@ -19,13 +19,16 @@ fi
 printf '%s\n' "$*" >"$INSTA_NIX_ROOT/called"
 exit 9
 MOCK
-  for script in scripts/validate.sh scripts/verify-release.sh install/orchestrate.sh; do
+  for script in scripts/validate.sh scripts/verify-release.sh; do
     cat >"$root/$script" <<'MOCK'
 printf '%s: %s\n' "${0##*/}" "$*"
 exit 10
 MOCK
   done
-  printf '%s\n' 'import sys' 'print(" ".join(sys.argv[1:]))' 'sys.exit(12)' >"$root/install/deployment_cli.py"
+  cat >"$root/install.sh" <<'MOCK'
+printf '%s: %s\n' "${0##*/}" "$*"
+exit 10
+MOCK
   mkdir "$root/bin"
   printf '#!%s\n' "$(command -v bash)" >"$root/bin/flatpak-reconcile"
   cat >>"$root/bin/flatpak-reconcile" <<'MOCK'
@@ -74,68 +77,13 @@ MOCK
   [ "$output" = 'verify-release.sh: --help' ]
   run bash "$cli" install
   [ "$status" -eq 10 ]
-  [ "$output" = 'orchestrate.sh: --plan' ]
-  run bash "$cli" install --apply --prepare --fixture
-  [ "$status" -eq 10 ]
-  [ "$output" = 'orchestrate.sh: --prepare --fixture' ]
-  run bash "$cli" deploy --contract /fixture
-  [ "$status" -eq 12 ]
-  [ "$output" = '--plan --contract /fixture' ]
+  [ "$output" = 'install.sh: --menu' ]
+  run bash "$cli" install --apply
+  [ "$status" -eq 2 ]
+  [ "$output" = 'insta-nix: use ./install.sh --menu for installation' ]
   run bash "$cli" sync flatpak-user
   [ "$status" -eq 13 ]
   [ "$output" = '--plan --read-only --user' ]
-}
-@test "rollback plan is read-only and apply arguments fail before controller lookup" {
-  cat >"$root/bin/readlink" <<'MOCK'
-printf '%s\n' "$*" >"$INSTA_NIX_ROOT/controller-lookup"
-exit 1
-MOCK
-  chmod +x "$root/bin/readlink"
-
-  run bash "$cli" rollback
-  [ "$status" -eq 0 ]
-  [ "$output" = 'Plan: request rollback through the controlled deployment interface.' ]
-  [ ! -e "$root/controller-lookup" ]
-
-  run bash "$cli" rollback --contract /fixture
-  [ "$status" -eq 2 ]
-  [ "$output" = 'insta-nix: rollback plan takes no arguments' ]
-
-  run bash "$cli" rollback --apply
-  [ "$status" -eq 2 ]
-  [ "$output" = 'insta-nix: rollback --apply requires --contract, --approval and --state-dir' ]
-
-  run bash "$cli" rollback --apply --contract /fixture
-  [ "$status" -eq 2 ]
-  [ "$output" = 'insta-nix: rollback --apply requires --contract, --approval and --state-dir' ]
-
-  run bash "$cli" rollback --apply --contract
-  [ "$status" -eq 2 ]
-  [ "$output" = 'insta-nix: rollback --apply requires a value after --contract' ]
-
-  run bash "$cli" rollback --apply --contract '' --approval digest --state-dir /state
-  [ "$status" -eq 2 ]
-  [ "$output" = 'insta-nix: rollback --apply requires a value after --contract' ]
-
-  run bash "$cli" rollback --apply --contract -h
-  [ "$status" -eq 2 ]
-  [ "$output" = 'insta-nix: rollback --apply requires a value after --contract' ]
-  [ ! -e "$root/controller-lookup" ]
-
-  run bash "$cli" rollback --apply --contract /fixture --approval digest --state-dir /state --unknown
-  [ "$status" -eq 2 ]
-  [ "$output" = 'insta-nix: invalid rollback --apply argument: --unknown' ]
-
-  run bash "$cli" rollback --apply --contract /fixture --approval digest --state-dir /state extra
-  [ "$status" -eq 2 ]
-  [ "$output" = 'insta-nix: invalid rollback --apply argument: extra' ]
-
-  [ ! -e "$root/controller-lookup" ]
-
-  run bash "$cli" rollback --apply --contract=/fixture --approval=digest --state-dir=/state
-  [ "$status" -eq 2 ]
-  [ "$output" = 'insta-nix: immutable deployment controller is unavailable' ]
-  [ -e "$root/controller-lookup" ]
 }
 @test "update --apply validates new absolute evidence paths before dispatch" {
   evidence="$BATS_TEST_TMPDIR/evidence"

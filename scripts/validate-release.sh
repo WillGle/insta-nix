@@ -130,18 +130,9 @@ if [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
     .#remote-install-storage-test
   run_required vm-e2e nix build --no-link --no-update-lock-file --no-write-lock-file \
     .#remote-install-e2e
-  run_required vm-orchestration-storage nix build --no-link --no-update-lock-file --no-write-lock-file \
-    .#orchestration-storage-test
-  run_required vm-orchestration-system-first nix build --no-link --no-update-lock-file --no-write-lock-file \
-    .#orchestration-e2e
-  run_required vm-orchestration-vault-first nix build --no-link --no-update-lock-file --no-write-lock-file \
-    .#orchestration-e2e-vault-first
 else
   record vm-storage true blocked '/dev/kvm is unavailable; VM test was not executed'
   record vm-e2e true blocked '/dev/kvm is unavailable; VM test was not executed'
-  record vm-orchestration-storage true blocked '/dev/kvm is unavailable; VM test was not executed'
-  record vm-orchestration-system-first true blocked '/dev/kvm is unavailable; VM test was not executed'
-  record vm-orchestration-vault-first true blocked '/dev/kvm is unavailable; VM test was not executed'
   gate_status=1
 fi
 

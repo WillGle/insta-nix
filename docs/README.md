@@ -30,18 +30,4 @@ This folder holds the tracked documentation. Put local-only notes in
 | Atomic Note task queue | [`ATOMIC_NOTE_USAGE.md`](./ATOMIC_NOTE_USAGE.md) |
 | Rofi apps and Screen Time | [Upstream docs](https://github.com/WillGle/rofi-hub) |
 
-## Reference
-
-| Topic | Document |
-|---|---|
-| Installation controller contract | [`automation/INSTALL-ORCHESTRATION.md`](./automation/INSTALL-ORCHESTRATION.md) |
-
-## Archive
-
-| Topic | Document |
-|---|---|
-| Old remote migration notes | [`archive/REMOTE_MIGRATION.md`](./archive/REMOTE_MIGRATION.md) |
-| Full task ledger through 2026-12-10 | [`archive/STATUS-2026-12-10.md`](./archive/STATUS-2026-12-10.md) |
-| Full backlog through 2026-12-10 | [`archive/TODO-2026-12-10.md`](./archive/TODO-2026-12-10.md) |
-
 ROCm investigation notes are local-only and are not tracked.

@@ -209,10 +209,7 @@ done
 for path in /iso/install.sh /iso/install/preflight.sh /iso/install/inventory.sh /iso/lib/inventory.nix /iso/hosts/laptop/inventory.nix /iso/INSTALL.md; do
   test -f "$path" || { echo "missing $path" >&2; exit 1; }
 done
-test -f /iso/install/orchestrate.sh
-test -f /iso/install/orchestration_status.py
 test -f /iso/scripts/verify-release.sh
-bash /iso/install/orchestrate.sh --dry-run >/dev/null
 recovery-doctor --help >/dev/null
 bootstrap_status=0
 insta-nix-bootstrap </dev/null > /tmp/insta-nix-bootstrap-no-tty.log 2>&1 || bootstrap_status=$?

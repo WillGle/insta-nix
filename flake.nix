@@ -202,54 +202,12 @@
           laptopBaseConfig = hostConfigs.laptop-base.config;
         };
 
-        first-boot = import ./tests/first-boot.nix { inherit lib pkgs; };
-
         update-candidate-fixtures =
           pkgs.runCommand "check-update-candidate-fixtures" { nativeBuildInputs = [ pkgs.python3 ]; }
             ''
               export PYTHONDONTWRITEBYTECODE=1
               cd ${./.}
               python3 -m unittest discover -s tests -p 'test_update_candidate.py'
-              touch "$out"
-            '';
-
-        deployment-contract-fixtures =
-          pkgs.runCommand "check-deployment-contract-fixtures" { nativeBuildInputs = [ pkgs.python3 ]; }
-            ''
-              export PYTHONDONTWRITEBYTECODE=1
-              cd ${./.}
-              python3 -m unittest discover -s tests -p 'test_deployment_*.py'
-              python3 -m unittest discover -s tests -p 'test_known_good_root.py'
-              touch "$out"
-            '';
-
-        first-boot-fixtures =
-          pkgs.runCommand "check-first-boot-fixtures" { nativeBuildInputs = [ pkgs.python3 ]; }
-            ''
-              export PYTHONDONTWRITEBYTECODE=1
-              cd ${./.}
-              python3 -m unittest discover -s tests -p 'test_first_boot_*.py'
-              touch "$out"
-            '';
-
-        orchestration-fixtures =
-          pkgs.runCommand "check-orchestration-fixtures"
-            {
-              nativeBuildInputs = with pkgs; [
-                python3
-                openssh
-                jq
-                bash
-                coreutils
-                findutils
-                gnugrep
-                gawk
-              ];
-            }
-            ''
-              export PYTHONDONTWRITEBYTECODE=1
-              cd ${./.}
-              python3 -m unittest discover -s tests -p 'test_orchestration_*.py'
               touch "$out"
             '';
 
@@ -375,36 +333,12 @@
         };
         remote-install-storage-test = pkgs.testers.runNixOSTest ./tests/remote-install-storage.nix;
         release-builder-vm = pkgs.testers.runNixOSTest ./tests/release-builder-vm.nix;
-        first-boot-vm = pkgs.testers.runNixOSTest ./tests/first-boot-vm.nix;
         test-host-vm = pkgs.testers.runNixOSTest ./tests/test-host-vm.nix;
         monitor-vm = pkgs.testers.runNixOSTest (
           import ./tests/monitor-vm.nix { inherit pkgs home-manager; }
         );
-        deployment-watchdog-vm = pkgs.testers.runNixOSTest ./tests/deployment-watchdog-vm.nix;
-        known-good-gc-vm = pkgs.testers.runNixOSTest ./tests/known-good-gc-vm.nix;
         vault-directories-vm = pkgs.testers.runNixOSTest ./tests/vault-directories-vm.nix;
-        deployment-rollback-vm = pkgs.testers.runNixOSTest ./tests/deployment-rollback-vm.nix;
         remote-install-e2e = pkgs.testers.runNixOSTest ./tests/remote-install-e2e.nix;
-        orchestration-storage-test = pkgs.testers.runNixOSTest ./tests/orchestration-storage.nix;
-        orchestration-e2e = pkgs.testers.runNixOSTest (import ./tests/orchestration-e2e.nix false);
-        orchestration-e2e-vault-first = pkgs.testers.runNixOSTest (
-          import ./tests/orchestration-e2e.nix true
-        );
-        lifecycle-e2e = import ./tests/lifecycle-e2e.nix {
-          inherit pkgs;
-          components = [
-            (pkgs.testers.runNixOSTest ./tests/release-builder-vm.nix)
-            (pkgs.testers.runNixOSTest ./tests/remote-install-e2e.nix)
-            (pkgs.testers.runNixOSTest ./tests/remote-install-storage.nix)
-            (pkgs.testers.runNixOSTest (import ./tests/orchestration-e2e.nix false))
-            (pkgs.testers.runNixOSTest (import ./tests/orchestration-e2e.nix true))
-            (pkgs.testers.runNixOSTest ./tests/first-boot-vm.nix)
-            (pkgs.testers.runNixOSTest ./tests/deployment-rollback-vm.nix)
-            (pkgs.testers.runNixOSTest ./tests/deployment-watchdog-vm.nix)
-            (pkgs.testers.runNixOSTest ./tests/known-good-gc-vm.nix)
-            (pkgs.testers.runNixOSTest ./tests/vault-directories-vm.nix)
-          ];
-        };
       };
 
       checks.x86_64-linux = checks;

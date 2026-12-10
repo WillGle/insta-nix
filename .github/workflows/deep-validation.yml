@@ -18,27 +18,11 @@ jobs:
         with:
           extra_nix_config: |
             system-features = nixos-test benchmark big-parallel kvm
-      - name: Run bounded lifecycle VM fixtures
+      - name: Run monitor and Vault VM fixtures
         run: |
           nix build --no-link --keep-going \
             --no-update-lock-file --no-write-lock-file \
-            .#first-boot-vm \
             .#monitor-vm \
-            .#deployment-watchdog-vm \
-            .#deployment-rollback-vm \
-            .#known-good-gc-vm \
             .#vault-directories-vm
-
-  lifecycle:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
-        with:
-          extra_nix_config: |
-            system-features = nixos-test benchmark big-parallel kvm
-      - name: Run aggregate lifecycle VMs
-        run: nix build --no-link --no-update-lock-file --no-write-lock-file .#lifecycle-e2e
       - name: Boot the actual recovery ISO in UEFI
         run: ./tests/recovery-iso-test.sh

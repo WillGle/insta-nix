@@ -232,7 +232,7 @@ in
     import pathlib
     import sys
     sys.path.insert(0, "${installer}")
-    import orchestration_checks as checks
+    import release_checks as checks
     revision = sys.argv[1]
     report = {"schema": 1, "commit": revision, "overall": "pass",
               "architecture": "x86_64-linux", "profiles": ["laptop-base", "laptop"],

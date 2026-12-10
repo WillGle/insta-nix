@@ -4,8 +4,6 @@
     ./hardware.nix
     ../../modules/system/inventory.nix
     ../../modules/system/insta-nix-cli.nix
-    ../../modules/system/deployment-watchdog.nix
-    ../../modules/system/first-boot.nix
     ./storage.nix
     ../../base/default.nix
     ../../modules/system/ssh

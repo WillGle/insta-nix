@@ -58,15 +58,14 @@ insta-nix doctor
 | `make clean` | Remove build links and old generations. |
 
 `make install` uses the verified release installer, not a raw `disko` wrapper.
-Disk identity, the release manifest, and first-boot checks are the safety
+Disk identity, the release manifest, and the inventory checks are the safety
 boundary. See [`docs/guides/INSTALL.md`](./docs/guides/INSTALL.md).
 
 CI has three lanes:
 
 - Pull request: static checks and the base test host VM.
 - Push to `main`, tag, or manual run: full release gate.
-- Weekly or manual: deep VM tests for first boot, deployment, watchdog,
-  monitor, known-good, Vault, lifecycle, and recovery ISO.
+- Weekly or manual: deep VM tests for monitor, Vault, and the recovery ISO.
 
 ## New or remote machine
 

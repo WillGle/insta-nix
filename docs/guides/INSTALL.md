@@ -59,9 +59,6 @@ installer.
 
 Replace every `<...>` value. Run the blocks in order. Stop on any error.
 
-The automated controller is documented in
-[`INSTALL-ORCHESTRATION.md`](../automation/INSTALL-ORCHESTRATION.md).
-
 The installer handles partitioning itself; it does not use disko. It checks
 the release manifest and disk identity right before it changes the disk.
 

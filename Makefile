@@ -42,7 +42,7 @@ bench-startup:
 	nix develop --command ./scripts/bench/startup.sh
 
 # The verified release installer owns partitioning. It is intentionally not a
-# raw disko wrapper: the manifest, disk identity, and first-boot checks are the
+# raw disko wrapper: the manifest, disk identity, and inventory checks are the
 # safety boundary.
 install:
 	./install.sh --menu

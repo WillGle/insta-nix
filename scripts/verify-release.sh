@@ -202,9 +202,9 @@ if [[ -n "$expected_inventory" ]]; then
   [[ "$(jq -c '.identity' <<< "$inventory_text")" == "$(jq -c '.' "$expected_inventory")" ]] || die 'expected inventory mismatch'
 fi
 
-# Required checks match the release gate and D04's report contract. Check the
-# signed report itself and require the separately shipped report to match it.
-required_checks='["static-validation","build-laptop-base","build-laptop","vm-storage","vm-e2e","vm-orchestration-storage","vm-orchestration-system-first","vm-orchestration-vault-first","runtime-smoke","tool-paths","runtime-loading","python-pip","uv-version","npm-version","node-version","node-execute","native-extension","rustc-version","cargo-version","rust-compile","rust-execute","cxx-compile","cxx-execute","restic-init","restic-backup","restic-check","restic-snapshot-id","restic-restore","restic-byte-compare"]'
+# Required checks match the release gate. Check the signed report itself and
+# require the separately shipped report to match it.
+required_checks='["static-validation","build-laptop-base","build-laptop","vm-storage","vm-e2e","runtime-smoke","tool-paths","runtime-loading","python-pip","uv-version","npm-version","node-version","node-execute","native-extension","rustc-version","cargo-version","rust-compile","rust-execute","cxx-compile","cxx-execute","restic-init","restic-backup","restic-check","restic-snapshot-id","restic-restore","restic-byte-compare"]'
 jq -e --arg revision "$revision" --argjson required "$required_checks" '
   .validationReport as $r |
   $r.schema == 1 and $r.overall == "pass" and $r.commit == $revision and

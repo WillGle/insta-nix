@@ -50,7 +50,7 @@ setup() {
   [ ! -e "$BATS_TEST_TMPDIR/output" ]
   PYTHONPATH="$REPO_ROOT/install" PYTHONDONTWRITEBYTECODE=1 python3 - "$revision" > "$BATS_TEST_TMPDIR/report.json" <<'PY'
 import json, sys
-from orchestration_checks import REQUIRED_CHECKS
+from release_checks import REQUIRED_CHECKS
 json.dump({"schema": 1, "commit": sys.argv[1], "overall": "pass", "architecture": "x86_64-linux",
            "profiles": ["laptop", "laptop-base"], "checks": [
                {"id": name, "required": True, "status": "pass"} for name in sorted(REQUIRED_CHECKS)]}, sys.stdout)

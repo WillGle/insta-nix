@@ -51,7 +51,6 @@ cat > "$BUNDLE/inventory.json" <<EOF
 EOF
 jq -n --arg commit "$COMMIT" '
   ["static-validation","build-laptop-base","build-laptop","vm-storage","vm-e2e",
-   "vm-orchestration-storage","vm-orchestration-system-first","vm-orchestration-vault-first",
    "runtime-smoke","tool-paths","runtime-loading","python-pip","uv-version","npm-version",
    "node-version","node-execute","native-extension","rustc-version","cargo-version",
    "rust-compile","rust-execute","cxx-compile","cxx-execute","restic-init","restic-backup",

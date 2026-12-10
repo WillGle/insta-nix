@@ -26,9 +26,9 @@ if [[ -n "${INSTA_NIX_VALIDATION_REPORT:-}" ]]; then
   validation_report_json="$(cat -- "$INSTA_NIX_VALIDATION_REPORT")"
   printf '%s\n' "$validation_report_json" | PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$script_dir" python3 -c '
 import json, sys
-from orchestration_checks import _check_report
+from release_checks import check_report
 report = json.load(sys.stdin)
-_check_report(report, sys.argv[1])
+check_report(report, sys.argv[1])
 if sys.argv[2] not in report["profiles"]:
     raise ValueError("validation profile mismatch")
 ' "$revision" "$host" || die 'invalid validation report'

@@ -5,8 +5,8 @@ repo="${INSTA_NIX_ROOT:-/etc/nixos}"
 usage() {
   cat <<'USAGE'
 Usage: insta-nix COMMAND [--apply] [ARGS...]
-Commands: status, doctor, inventory, check, build, release, install, deploy,
-          rollback, update, backup, restore, sync
+Commands: status, doctor, inventory, check, build, release, install, update,
+          backup, restore, sync
 Use --apply immediately after the command to perform an available write.
 Without --apply, mutating commands show a plan. Run the underlying tool's
 --help for its arguments; unavailable operations fail explicitly.
@@ -38,40 +38,9 @@ case "$command" in
     (( $# > 0 )) || die 'release requires verifier arguments'
     exec bash "$repo/scripts/verify-release.sh" "$@" ;;
   install)
-    if (( apply )); then
-      [[ $# -ge 1 ]] || die 'install --apply requires an orchestrator action'
-      case "$1" in --apply|--prepare|--mount|--install|--resume|--verify-boot) ;; *) die 'invalid orchestrator action';; esac
-      exec bash "$repo/install/orchestrate.sh" "$@"
-    fi
-    exec bash "$repo/install/orchestrate.sh" --plan "$@" ;;
-  deploy)
-    if (( apply )); then
-      controller="/run/current-system/sw/bin/insta-nix-deployment"
-      [[ "$(readlink -f -- "$controller")" == /nix/store/* ]] || die 'immutable deployment controller is unavailable'
-      exec "$controller" --apply "$@"
-    fi
-    exec python3 "$repo/install/deployment_cli.py" --plan "$@" ;;
-  rollback)
-    if (( ! apply )); then [[ $# -eq 0 ]] || die 'rollback plan takes no arguments'; printf '%s\n' 'Plan: request rollback through the controlled deployment interface.'; exit 0; fi
-    rollback_args=("$@")
-    contract=0; approval=0; state_dir=0
-    while (( $# )); do
-      case "$1" in
-        --contract|--approval|--state-dir)
-          [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || die "rollback --apply requires a value after $1"
-          case "$1" in --contract) contract=1;; --approval) approval=1;; --state-dir) state_dir=1;; esac
-          shift 2 ;;
-        --contract=*|--approval=*|--state-dir=*)
-          [[ -n "${1#*=}" ]] || die "rollback --apply requires a value after ${1%%=*}"
-          case "${1%%=*}" in --contract) contract=1;; --approval) approval=1;; --state-dir) state_dir=1;; esac
-          shift ;;
-        *) die "invalid rollback --apply argument: $1" ;;
-      esac
-    done
-    (( contract && approval && state_dir )) || die 'rollback --apply requires --contract, --approval and --state-dir'
-    controller="/run/current-system/sw/bin/insta-nix-deployment"
-    [[ "$(readlink -f -- "$controller")" == /nix/store/* ]] || die 'immutable deployment controller is unavailable'
-    exec "$controller" --rollback "${rollback_args[@]}" ;;
+    (( apply == 0 )) || die 'use ./install.sh --menu for installation'
+    (( $# == 0 )) || die 'install takes no arguments'
+    exec bash "$repo/install.sh" --menu ;;
   backup|restore)
     if (( ! apply )); then
       exec bash "$repo/install/data.sh" "$command" --plan "$@"
