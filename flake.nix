@@ -291,6 +291,7 @@
                 jq
                 python3
                 util-linux
+                openssh
               ];
               REPO_ROOT = "${./.}";
               HOME_CLEANUP_BIN = "${homeCleanupBin}";
@@ -299,6 +300,7 @@
             ''
               export HOME=$(mktemp -d)
               bats ${./tests/shell}
+              bash ${./tests/release-publishing-test.sh}
               touch $out
             '';
       };

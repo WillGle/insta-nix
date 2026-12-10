@@ -85,7 +85,7 @@ verify_args=(
 [[ -n "$expected_profile" ]] && verify_args+=(--expected-profile "$expected_profile")
 manifest_digest="$(sha256sum "$bundle/SHA256SUMS" | awk '{print $1}')"
 verify_args+=(--manifest-digest "$manifest_digest")
-"$script_dir/verify-release.sh" "${verify_args[@]}"
+bash "$script_dir/verify-release.sh" "${verify_args[@]}"
 
 bundle="$(realpath -e -- "$bundle")"
 store="$(realpath -m -- "$store")"
@@ -144,7 +144,7 @@ copy_verify_args=(--bundle "$tmp" --schema 1 --signed
 [[ -n "$expected_sha" ]] && copy_verify_args+=(--expected-sha "$expected_sha")
 [[ -n "$expected_tag" ]] && copy_verify_args+=(--expected-tag "$expected_tag")
 [[ -n "$expected_profile" ]] && copy_verify_args+=(--expected-profile "$expected_profile")
-"$script_dir/verify-release.sh" "${copy_verify_args[@]}"
+bash "$script_dir/verify-release.sh" "${copy_verify_args[@]}"
 if find "$tmp" \( -iname '*.key' -o -iname '*.pem' -o -iname '*.agekey' -o -iname 'id_rsa' -o -iname 'id_ed25519' -o -iname '.env' -o -iname '*.secret' \) -print -quit | grep -q .; then
   die 'copied release contains secret-like filenames'
 fi

@@ -13,7 +13,9 @@ if (( $# > 0 )); then
   [[ "$FIXTURE_SYSTEM" =~ ^/nix/store/[a-z0-9]{32}-nixos-system-[^/[:space:]]+$ ]] || exit 2
 fi
 
-REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+if [[ -z "${REPO_ROOT:-}" ]]; then
+  REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+fi
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/insta-d02.XXXXXX")"
 trap 'rm -rf -- "$WORK"' EXIT
 BUNDLE="$WORK/bundle"
@@ -89,7 +91,7 @@ if [[ -n "$EXPORT_FIXTURE" ]]; then
   exit 0
 fi
 
-VERIFY=("$REPO_ROOT/scripts/verify-release.sh" --bundle "$BUNDLE" --schema 1 --signed
+VERIFY=(bash "$REPO_ROOT/scripts/verify-release.sh" --bundle "$BUNDLE" --schema 1 --signed
   --trust-anchor "$ALLOWED" --trust-anchor-sha256 "$TRUST_SHA" --identity "$IDENTITY"
   --namespace "$NAMESPACE" --manifest-digest "$MANIFEST_SHA" --expected-sha "$COMMIT"
   --expected-tag release-stable-test --expected-profile laptop --expected-architecture x86_64-linux)
@@ -110,6 +112,7 @@ else
 fi
 EOF
 chmod +x "$WORK/mock-bin/sha256sum"
+sed -i "1c #!$BASH" "$WORK/mock-bin/sha256sum"
 PATH="$WORK/mock-bin:$PATH" REAL_SHA="$REAL_SHA" MOCK_MARK="$WORK/manifest-swapped" \
   MANIFEST_PATH="$BUNDLE/SHA256SUMS" "${VERIFY[@]}"
 mv "$WORK/pinned-manifest" "$BUNDLE/SHA256SUMS"
@@ -128,6 +131,7 @@ else
 fi
 EOF
 chmod +x "$WORK/ssh-mock/ssh-keygen"
+sed -i "1c #!$BASH" "$WORK/ssh-mock/ssh-keygen"
 PATH="$WORK/ssh-mock:$PATH" REAL_SSH_KEYGEN="$REAL_SSH_KEYGEN" MOCK_MARK="$WORK/metadata-swapped" \
   METADATA_PATH="$BUNDLE/release.json" "${VERIFY[@]}"
 mv "$WORK/pinned-release.json" "$BUNDLE/release.json"
@@ -216,17 +220,17 @@ LEGACY="$WORK/legacy"; mkdir "$LEGACY"
 printf '%s\n' "$COMMIT" laptop "$SYSTEM" /dev/disk/by-uuid/aaaa /dev/disk/by-uuid/bbbb - > "$LEGACY/release"
 (cd "$LEGACY" && sha256sum closure.nar source.bundle release > SHA256SUMS)
 LEGACY_SHA="$(sha256sum "$LEGACY/SHA256SUMS" | awk '{print $1}')"
-"$REPO_ROOT/scripts/verify-release.sh" --bundle "$LEGACY" --schema 1 --legacy-digest-only \
+bash "$REPO_ROOT/scripts/verify-release.sh" --bundle "$LEGACY" --schema 1 --legacy-digest-only \
   --manifest-digest "$LEGACY_SHA" --expected-sha "$COMMIT" --expected-profile laptop --expected-architecture x86_64-linux
 grep -v '  closure.nar$' "$LEGACY/SHA256SUMS" > "$LEGACY/SHA256SUMS.incomplete"
 mv "$LEGACY/SHA256SUMS.incomplete" "$LEGACY/SHA256SUMS"
 INCOMPLETE_SHA="$(sha256sum "$LEGACY/SHA256SUMS" | awk '{print $1}')"
-notok missing-closure-entry "$REPO_ROOT/scripts/verify-release.sh" --bundle "$LEGACY" --schema 1 --legacy-digest-only \
+notok missing-closure-entry bash "$REPO_ROOT/scripts/verify-release.sh" --bundle "$LEGACY" --schema 1 --legacy-digest-only \
   --manifest-digest "$INCOMPLETE_SHA" --expected-sha "$COMMIT" --expected-profile laptop --expected-architecture x86_64-linux
 notok no-fallback "${VERIFY[@]/"$TRUST_SHA"/0000000000000000000000000000000000000000000000000000000000000000}"
 
 # Atomic local publication, complete verification, marker, duplicate/repeated refusal.
-PUBLISH=("$REPO_ROOT/scripts/publish-release.sh" --bundle "$BUNDLE" --store "$STORE" --release-id d02-test
+PUBLISH=(bash "$REPO_ROOT/scripts/publish-release.sh" --bundle "$BUNDLE" --store "$STORE" --release-id d02-test
   --schema 1 --signed --approve-publish --trust-anchor "$ALLOWED" --trust-anchor-sha256 "$TRUST_SHA"
   --identity "$IDENTITY" --namespace "$NAMESPACE" --expected-sha "$COMMIT" --expected-tag release-stable-test
   --expected-profile laptop --expected-architecture x86_64-linux)
@@ -246,6 +250,7 @@ else
 fi
 EOF
 chmod +x "$WORK/copy-mock/cp"
+sed -i "1c #!$BASH" "$WORK/copy-mock/cp"
 notok changed-signed-metadata env PATH="$WORK/copy-mock:$PATH" REAL_CP="$REAL_CP" \
   MOCK_MARK="$WORK/copy-swapped" COPY_BUNDLE="$BUNDLE" ORIGINAL_JSON="$WORK/release-before-copy" "${PUBLISH[@]}"
 [[ ! -e "$STORE/d02-test/PUBLISHED" ]]
@@ -258,13 +263,13 @@ notok repeated-publishing "${PUBLISH[@]}"
 [[ -f "$STORE/d02-test/PUBLISHED" ]]
 # Incomplete temporary publication cannot be overwritten.
 mkdir "$STORE/.tmp-incomplete.XXXX"
-notok incomplete-upload "$REPO_ROOT/scripts/publish-release.sh" --bundle "$BUNDLE" --store "$STORE" --release-id incomplete \
+notok incomplete-upload bash "$REPO_ROOT/scripts/publish-release.sh" --bundle "$BUNDLE" --store "$STORE" --release-id incomplete \
   --schema 1 --signed --approve-publish --trust-anchor "$ALLOWED" --trust-anchor-sha256 "$TRUST_SHA" \
   --identity "$IDENTITY" --namespace "$NAMESPACE" --expected-sha "$COMMIT" --expected-tag release-stable-test \
   --expected-profile laptop --expected-architecture x86_64-linux
 
 # Failed build/no artifact cannot publish; no baseline is removed.
-notok failed-build "$REPO_ROOT/scripts/publish-release.sh" --bundle "$WORK/no-such-build" --store "$STORE" --release-id failed-build \
+notok failed-build bash "$REPO_ROOT/scripts/publish-release.sh" --bundle "$WORK/no-such-build" --store "$STORE" --release-id failed-build \
   --schema 1 --signed --approve-publish --trust-anchor "$ALLOWED" --trust-anchor-sha256 "$TRUST_SHA" \
   --identity "$IDENTITY" --namespace "$NAMESPACE"
 [[ -f "$STORE/d02-test/PUBLISHED" ]]
