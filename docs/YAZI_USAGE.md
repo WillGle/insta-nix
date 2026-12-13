@@ -49,7 +49,7 @@ zoxide, fzf, fd, and ripgrep.
 
 - Hidden files are shown by default.
 - Files are sorted by modified time, with folders on top.
-- Shell integration uses `fish`.
+- Shell integration is enabled for zsh and bash (`yy` wrapper).
 - **Enter** on an image, audio, or video file uses `xdg-open` with the MIME
   defaults from `modules/desktop/mime.nix`: Loupe, VLC, and Tauon.
 - Yazi normally sends audio and video to `mpv`. `open.prepend_rules` in

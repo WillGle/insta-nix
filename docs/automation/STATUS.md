@@ -69,9 +69,7 @@ of growing this page.
 | 2026-12-10 | `make test` after the tree cleanup | pass |
 | 2026-12-10 | `actionlint` after workflow cleanup | pass |
 | 2026-12-10 | Docs link check | 0 broken |
-| 2026-12-10 | Fish startup after Fastfetch removal and Babelfish | 253.5 ms → 116.7 ms → 39.0 ms (hyperfine median, 10 runs) |
+| 2026-12-10 | Shell startup after Fastfetch removal (pre-Zsh baseline) | 253.5 ms → 116.7 ms → 39.0 ms (hyperfine median, 10 runs) |
 | 2026-12-10 | Waybar/user-session audit | no login-critical app service; expensive module intervals increased |
 
-`make switch` was not run: it needs the owner's sudo password. The Fish
-measurement binds the built system `/etc/fish` over the live one; the live
-shell still uses the previous configuration.
+`make switch` was not run: it needs the owner's sudo password.

@@ -151,11 +151,11 @@ Measured on the laptop:
 
 | Metric | Result |
 |---|---|
-| Fish interactive startup | ~40 ms |
-| Neovim headless startup | ~18 ms |
+| Zsh interactive startup | ~136 ms (mean) |
+| Neovim headless startup | ~53 ms (mean) |
 
-Fish uses `useBabelzsh` to translate the NixOS environment once at build time
-instead of spawning `fenv`/bash on every shell. Re-measure after `make switch`:
+Zsh startup includes autosuggestions, syntax highlighting, Starship, fzf,
+zoxide, and direnv hooks. Re-measure after `make switch`:
 
 ```bash
 make bench-startup

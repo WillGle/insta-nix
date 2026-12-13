@@ -76,8 +76,8 @@ in
       settings = {
         main = {
           term = "foot";
-          # Pin the shell: the running sway session may carry a stale
-          # $SHELL from before the fish -> zsh switch.
+          # Pin the shell instead of inheriting a possibly stale session
+          # $SHELL (set at login time, before any later shell switch).
           shell = lib.getExe pkgs.zsh;
           font = "${osConfig.theme.fonts.mono.family}:size=${toString osConfig.theme.fonts.mono.size}";
           pad = "15x15";
@@ -101,7 +101,8 @@ in
 
     yazi = {
       enable = true;
-      enableFishIntegration = true;
+      # zsh/bash integrations stay enabled (upstream defaults).
+      enableFishIntegration = false;
       shellWrapperName = "yy";
       settings = {
         mgr = {

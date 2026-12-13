@@ -51,7 +51,7 @@ hosts/                 machine identity, hardware, storage, power, host policy
 
 | Feature | NixOS side | Home Manager side | Used by |
 |---|---|---|---|
-| `shell` | Login shell and environment translation | `modules/cli` (Fish, Starship, terminal, XDG) | Full profile |
+| `shell` | Login shell and environment translation | `modules/cli` (Zsh, Starship, terminal, XDG) | Full profile |
 | `desktop` | SDDM, audio, input method, portals, Qt, Sway | Theme, session, Sway, Waybar, Rofi, Blueman dconf | Full profile |
 | `rofi-apps` | Upstream `rofi-hub` module, system-profile apps | Upstream `rofi-hub` module, user-profile apps | Full profile (NixOS side) |
 | `flatpak` | Typed inventory and system reconciliation | User-scope reconciliation service | Full profile |

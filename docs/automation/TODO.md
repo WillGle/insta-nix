@@ -10,7 +10,8 @@ script or host policy already does the job.
 ## Current focus
 
 - [x] Remove Fastfetch from interactive shell startup; expose `ff` instead.
-- [x] Replace Fish `fenv` startup with build-time Babelfish translation.
+- [x] Replace the previous login shell with Zsh; reuse the Starship prompt
+      and the fzf/zoxide/direnv hooks.
 - [x] Add the fast validation lane (`make quick`, pre-commit) without changing
       the release lane.
 - [x] Add startup benchmarking (`make bench-startup`) and a recorded baseline.
@@ -47,7 +48,7 @@ script or host policy already does the job.
 
 ### Performance
 
-- [ ] Extend the default startup baseline beyond Fish and Neovim. Cover
+- [ ] Extend the default startup baseline beyond Zsh and Neovim. Cover
       Starship, tmux, foot, and Yazi, then record the results in
       `docs/guides/HARDWARE_BENCHMARK.md`.
 

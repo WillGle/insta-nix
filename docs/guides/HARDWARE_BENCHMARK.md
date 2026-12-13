@@ -9,14 +9,15 @@ checks the value, then resets it before restoring the profile.
 
 ## Startup and resource budgets
 
-Baseline recorded on 2026-12-10 on the laptop. Keep the AC state, power
-profile, kernel, and tool versions fixed when comparing runs. A regression over
-20% is a review trigger, not a CI failure.
+Baseline recorded on 2026-12-10 on the laptop; shell/editor rows re-measured
+on 2026-12-13. Keep the AC state, power profile, kernel, and tool versions
+fixed when comparing runs. A regression over 20% is a review trigger, not a
+CI failure.
 
 | Metric | Baseline | Command |
 |---|---|---|
-| Fish interactive startup | ~39 ms (median) | `fish -i -c exit` via hyperfine |
-| Neovim headless startup | ~18 ms (median) | `nvim --headless +qa` via hyperfine |
+| Zsh interactive startup | ~136 ms (mean) | `zsh -i -c exit` via hyperfine |
+| Neovim headless startup | ~53 ms (mean) | `nvim --headless +qa` via hyperfine |
 | Boot to graphical target | 21.1 s total | `systemd-analyze time` |
 | Firmware + loader + kernel + initrd + userspace | 4.444 s + 3.264 s + 0.747 s + 4.866 s + 7.754 s | `systemd-analyze time` |
 | Current system closure | 23.5 GiB | `nix path-info -Sh /run/current-system` |
@@ -24,50 +25,28 @@ profile, kernel, and tool versions fixed when comparing runs. A regression over
 | User critical chain | 398 ms to `default.target` | `systemd-analyze --user critical-chain` |
 
 The RAM figure is from a long-lived session, not a fresh login. Treat it as a
-ceiling until a post-reboot measurement replaces it. The Fish baseline assumes
-the Babelfish `/etc/fish` generation is active; run `make switch` before
-comparing shell startup.
+ceiling until a post-reboot measurement replaces it. The shell baseline
+assumes the current generation is active; run `make switch` before comparing
+shell startup.
 
 Initial budgets, reviewed rather than enforced by CI:
 
 | Budget | Review trigger |
 |---|---|
-| Fish interactive startup | more than 20% slower than baseline |
+| Zsh interactive startup | more than 20% slower than baseline |
 | Boot to graphical target | more than 10 s userspace or 20% slower |
 | System closure | more than 24 GiB or 20% larger |
 | Idle RAM after login | more than 10 GiB used |
 
-### Shell startup before and after Fastfetch
+### Shell startup
 
-Fastfetch used to run in every interactive Fish shell. It is now the `ff` alias
-only. Hyperfine, 3 warmup runs and 10 measured runs:
-
-| Variant | Mean ± σ |
-|---|---|
-| Before (Fastfetch in `interactiveShellInit`) | 253.5 ms ± 12.4 ms |
-| After (alias only, foreign-env) | 116.6 ms ± 5.0 ms (median 116.7 ms) |
-
-### Shell startup after Babelfish
-
-The NixOS Fish module used to spawn `bash`/`fenv` twice on every interactive
-shell to translate the system environment. `programs.fish.useBabelfish = true`
-translates it once at build time and sources a native Fish file instead.
-
-| Variant | Mean ± σ |
-|---|---|
-| After Fastfetch removal (foreign-env) | 116.6 ms ± 5.0 ms |
-| After Babelfish | 39.7 ms ± 2.7 ms (median 39.0 ms) |
-
-The Babelfish measurement bind-mounted the built system `/etc/fish` over the
-live one, because the live shell keeps the old configuration until the next
-`make switch`. Run `make switch` before recording a new baseline, or the
-benchmark will still measure the previous shell. Cumulative improvement from
-the original 253.5 ms is about 6.4×.
-
-The built `shellInit.fish`, `loginShellInit.fish`, and
-`interactiveShellInit.fish` are empty; the remaining startup cost is Fish's own
-theme setup and the Starship, fzf, zoxide, and direnv integrations. Treat a few
-milliseconds of variance as noise.
+Fastfetch used to run in every interactive shell; it is now the `ff` alias
+only. The pre-Zsh shell reached 39.0 ms (median) after that cleanup. The
+current Zsh baseline (~136 ms mean, hyperfine, 3 warmup / 10 runs) includes
+autosuggestions, syntax highlighting, Starship, fzf, zoxide, and direnv
+hooks. Run `make switch` before recording a new baseline, or the benchmark
+will still measure the previous shell generation. Treat a few milliseconds
+of variance as noise.
 
 ```bash
 nix develop
