@@ -76,6 +76,9 @@ in
       settings = {
         main = {
           term = "foot";
+          # Pin the shell: the running sway session may carry a stale
+          # $SHELL from before the fish -> zsh switch.
+          shell = lib.getExe pkgs.zsh;
           font = "${osConfig.theme.fonts.mono.family}:size=${toString osConfig.theme.fonts.mono.size}";
           pad = "15x15";
         };
