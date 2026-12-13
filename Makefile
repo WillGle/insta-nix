@@ -50,8 +50,8 @@ install:
 # Wipes the disk, creates a 512 MiB ESP and ext4 root, formats both, and
 # installs minimal. No swap. Keep it, switch to will, or add a custom host.
 install-minimal:
-	@test -n "$(disk)" || { printf 'usage: make install-minimal disk=/dev/...\\n' >&2; exit 2; }
-	sudo ./scripts/install-minimal.sh "$(disk)"
+	@test -n "$(disk)" || { printf 'usage: make install-minimal [host=minimal|workspace|personal] disk=/dev/...\\n' >&2; exit 2; }
+	sudo ./scripts/install-minimal.sh $(if $(host),--host "$(host)") "$(disk)"
 
 test:
 	nix build --no-link --no-update-lock-file --no-write-lock-file \

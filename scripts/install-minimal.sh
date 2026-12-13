@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wipes one UEFI disk and installs minimal.
+# Install a selected host on one UEFI disk.
 #
 # The disk gets a new GPT layout: a 512 MiB FAT32 ESP (label ESP) and an ext4
 # root (label nixos) with the rest of the disk. Both are formatted. No swap.
@@ -8,11 +8,6 @@
 # The script refuses mounted disks, partitions, and the live USB. It asks you
 # to type ERASE <serial>. After that, it partitions, formats, and installs
 # without asking again.
-#
-# Flow:
-#   1. Run this from the NixOS live ISO.
-#   2. Boot the installed minimal system.
-#   3. Keep minimal, switch to will, or create a custom host.
 #
 # Minimal is console-first. SSH on port 2222 works after adding a public key to
 # hosts/laptop/ssh-keys.nix.
@@ -25,7 +20,7 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: install-minimal.sh DISK
+Usage: install-minimal.sh [--host minimal|workspace|personal] DISK
 
 WARNING: This wipes DISK.
 - Deletes all partitions and data on the disk.
@@ -38,8 +33,10 @@ WARNING: This wipes DISK.
 DISK must be a whole disk, such as /dev/nvme0n1 or /dev/disk/by-id/....
 The script refuses mounted disks, partitions, and the live USB.
 
-After first boot, keep minimal or switch to the full desktop profile:
-  sudo nixos-rebuild switch --flake path:/etc/nixos#will
+Hosts:
+  minimal    Console and SSH (default).
+  workspace  Sway, Foot, Neovim, tmux, Zsh, and fzf on first boot.
+  personal  Workspace plus Will's personal apps and services.
 
 Environment:
   INSTA_NIX_REPO  repository URL to clone when not run from a checkout
@@ -54,11 +51,22 @@ die() {
   exit 2
 }
 
+host=minimal
 case "${1:-}" in
   -h | --help)
     usage
     exit 0
     ;;
+  --host)
+    [[ $# -ge 2 ]] || die '--host requires a name'
+    host="$2"
+    shift 2
+    ;;
+esac
+
+case "$host" in
+  minimal|workspace|personal) ;;
+  *) die "unsupported host: $host" ;;
 esac
 
 [[ $# -eq 1 ]] || {
@@ -68,9 +76,15 @@ esac
 [[ $EUID -eq 0 ]] || die 'run as root'
 [[ -d /sys/firmware/efi ]] || die 'UEFI boot is required'
 
-for command in git lsblk sfdisk mkfs.ext4 mkfs.fat mount udevadm realpath nixos-generate-config nixos-install; do
+for command in git lsblk sfdisk mkfs.ext4 mkfs.fat mount udevadm realpath mountpoint nixos-generate-config nixos-install nixos-enter; do
   command -v "$command" >/dev/null 2>&1 || die "missing command: $command"
 done
+
+if mountpoint -q /mnt || mountpoint -q /mnt/boot; then
+  die '/mnt or /mnt/boot is already mounted'
+fi
+# The script may be streamed over stdin. Keep prompts attached to the console.
+exec 3<>/dev/tty || die 'an interactive terminal is required'
 
 target="$1"
 [[ -b "$target" ]] || die "target is not a block device: $target"
@@ -103,7 +117,8 @@ else
     git -C "$repo" checkout --detach FETCH_HEAD
   fi
 fi
-[[ -f "$repo/hosts/minimal/default.nix" ]] || die "minimal host is missing from $repo"
+[[ -f "$repo/hosts/$host/default.nix" ]] || die "$host host is missing from $repo"
+[[ -f "$repo/hosts/minimal/hardware.nix" ]] || die "install hardware module is missing from $repo"
 
 if [[ -n "${INSTA_NIX_SSH_KEY:-}" ]]; then
   key="${INSTA_NIX_SSH_KEY//$'\n'/}"
@@ -115,11 +130,12 @@ fi
 
 printf 'Target disk: %s\n' "$disk"
 lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL,SERIAL "$disk"
+printf 'Install host: %s\n' "$host"
 printf '\nWARNING: this wipes the whole disk %s (serial %s).\n' "$disk" "$serial"
 printf 'New layout: 512 MiB FAT32 ESP (label ESP) + ext4 root (label nixos).\n'
 printf 'Both are formatted. No swap. All old data is lost. No undo.\n'
 printf 'Type ERASE %s to continue: ' "$serial"
-read -r answer
+read -r answer <&3
 [[ "$answer" == "ERASE $serial" ]] || die 'confirmation did not match'
 
 sfdisk --wipe always --wipe-partitions always -- "$disk" <<'EOF'
@@ -138,29 +154,25 @@ root="$(lsblk -nro PATH,PARTN -- "$disk" | awk '$2 == 2 { print $1; exit }')"
 mkfs.fat -F 32 -n ESP "$esp"
 mkfs.ext4 -F -L nixos "$root"
 
-if mountpoint -q /mnt; then
-  die '/mnt is already mounted'
-fi
-mkdir -p /mnt/boot
 mount "$root" /mnt
+mkdir -p /mnt/boot
 mount "$esp" /mnt/boot
 
 nixos-generate-config --root /mnt
 cp /mnt/etc/nixos/hardware-configuration.nix "$repo/hosts/minimal/hardware.nix"
 
-printf 'Installing hosts/minimal. The build runs in the target, not live tmpfs.\n'
-nixos-install --flake "path:$repo#minimal" --root /mnt
+printf 'Installing host %s.\n' "$host"
+nixos-install --flake "path:$repo#$host" --root /mnt <&3
 
 mkdir -p /mnt/etc/nixos
 cp -a "$repo/." /mnt/etc/nixos/
 
-if command -v nixos-enter >/dev/null 2>&1; then
-  printf 'Set the password for will before rebooting.\n'
-  nixos-enter --root /mnt -c 'passwd will' || true
-fi
+printf 'Set the password for will before rebooting.\n'
+nixos-enter --root /mnt -c 'passwd will' <&3 ||
+  die "system installed, but setting the password failed. Retry: nixos-enter --root /mnt -c 'passwd will'"
 
-printf '\nInstalled hosts/minimal on %s.\n' "$disk"
-printf 'Reboot and remove the live USB. Then either keep minimal or switch to the\n'
-printf 'full desktop profile:\n'
-printf '  sudo nixos-rebuild switch --flake path:/etc/nixos#will\n'
-printf 'For custom hardware or policy, create/adapt a host from hosts/laptop.\n'
+printf '\nInstalled %s on %s. Reboot and remove the live USB.\n' "$host" "$disk"
+if [[ "$host" == minimal ]]; then
+  printf 'To add the shared workspace after first boot:\n'
+  printf '  sudo nixos-rebuild switch --flake path:/etc/nixos#workspace\n'
+fi
