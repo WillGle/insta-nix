@@ -32,7 +32,26 @@ in
       enableCompletion = true;
       inherit shellAliases;
       initExtra = ''
-        [[ $- == *i* ]] && source ${pkgs.blesh}/share/blesh/ble.sh
+        if [[ $- == *i* ]]; then
+          source ${pkgs.blesh}/share/blesh/ble.sh
+          # Proxmox theme for ble.sh (matches starship palette). The ble.sh
+          # defaults color external commands brown, invisible on dark themes.
+          bleopt highlight_syntax=1
+          ble-face -s syntax_command fg=#89b4fa
+          ble-face -s command_builtin fg=#89b4fa
+          ble-face -s command_builtin_dot fg=#89b4fa,bold
+          ble-face -s command_alias fg=#cba6f7
+          ble-face -s command_function fg=#cba6f7
+          ble-face -s command_file fg=#a6e3a1
+          ble-face -s command_keyword fg=#cba6f7,bold
+          ble-face -s syntax_quoted fg=#a6e3a1
+          ble-face -s syntax_quotation fg=#a6e3a1,bold
+          ble-face -s syntax_comment fg=#8b949e,italic
+          ble-face -s syntax_error bg=#f38ba8,fg=#181825
+          ble-face -s argument_option fg=#89dceb
+          ble-face -s varname_export fg=#f9e2af,bold
+          ble-face -s auto_complete fg=#6c7086,bg=#1e1e2e,italic
+        fi
         export PATH="$HOME/.cargo/bin:$PATH"
       '';
     };
