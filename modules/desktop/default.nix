@@ -10,6 +10,6 @@
   hardware.graphics.enable = true;
 
   home-manager.users.${config.primaryUser.username}.imports = [
-    ../features/desktop/home.nix
+    ./home.nix
   ];
 }

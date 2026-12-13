@@ -1,5 +1,15 @@
 { config, pkgs, ... }:
-
+let
+  # Single alias set shared by zsh (primary) and bash (secondary).
+  shellAliases = {
+    ff = "fastfetch --config ~/.config/fastfetch/config.jsonc";
+    ll = "eza -la --icons";
+    gs = "git status";
+    ".." = "cd ..";
+    k = "kubectl";
+    zed = "zeditor";
+  };
+in
 {
   home = {
     packages = [ pkgs.blesh ];
@@ -20,25 +30,11 @@
     bash = {
       enable = true;
       enableCompletion = true;
-      shellAliases = {
-        ff = "fastfetch --config ~/.config/fastfetch/config.jsonc";
-        ll = "eza -la --icons";
-        gs = "git status";
-        ".." = "cd ..";
-        k = "kubectl";
-      };
+      inherit shellAliases;
       initExtra = ''
         [[ $- == *i* ]] && source ${pkgs.blesh}/share/blesh/ble.sh
         export PATH="$HOME/.cargo/bin:$PATH"
       '';
-    };
-
-    neovim = {
-      enable = true;
-      defaultEditor = true;
-      vimAlias = true;
-      withRuby = true;
-      withPython3 = true;
     };
 
     zsh = {
@@ -46,12 +42,11 @@
       enable = true;
       autosuggestion.enable = true;
       syntaxHighlighting.enable = true;
-      shellAliases = {
-        ff = "fastfetch --config ~/.config/fastfetch/config.jsonc";
-        ll = "eza -la --icons";
-        gs = "git status";
-        ".." = "cd ..";
-        k = "kubectl";
+      inherit shellAliases;
+      history = {
+        append = true;
+        extended = true;
+        share = true;
       };
     };
 
@@ -172,6 +167,15 @@
       enable = true;
       enableZshIntegration = true;
       enableBashIntegration = true;
+      defaultCommand = "fd --type f --hidden --exclude .git";
+      defaultOptions = [
+        "--height 40%"
+        "--layout=reverse"
+        "--border"
+        "--info=inline"
+        "--prompt=> "
+        "--color=fg:#cdd6f4,bg:#181825,hl:#89b4fa,fg+:#cdd6f4,bg+:#1e1e2e,hl+:#89b4fa,info:#cba6f7,prompt:#89b4fa,pointer:#89b4fa,marker:#a6e3a1,spinner:#f38ba8,header:#89dceb"
+      ];
     };
 
     direnv = {

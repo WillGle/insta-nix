@@ -320,8 +320,8 @@
       checks.x86_64-linux = checks;
 
       nixosModules = {
-        shell = ./modules/features/shell/default.nix;
-        desktop = ./modules/features/desktop/default.nix;
+        shell = ./modules/cli/linux.nix;
+        desktop = ./modules/desktop/linux.nix;
         rofi-apps = {
           imports = [
             inputs.rofi-hub.nixosModules.default
@@ -333,8 +333,8 @@
       };
 
       homeManagerModules = {
-        shell = ./modules/features/shell/home.nix;
-        desktop = ./modules/features/desktop/home.nix;
+        shell = ./modules/cli/home.nix;
+        desktop = ./modules/desktop/home.nix;
         rofi-apps = {
           imports = [
             inputs.rofi-hub.homeManagerModules.default

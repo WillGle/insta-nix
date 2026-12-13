@@ -37,10 +37,10 @@ let
       touch $out
     '';
 
-  shellOn = mk [ ../modules/features/shell/default.nix ];
+  shellOn = mk [ ../modules/cli/linux.nix ];
   shellOff = mk [ ];
 
-  desktopOn = mk [ ../modules/features/desktop/default.nix ];
+  desktopOn = mk [ ../modules/desktop/linux.nix ];
   desktopOff = mk [ ];
 
   rofiModules = [

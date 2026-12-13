@@ -1,3 +1,0 @@
-{
-  imports = [ ../../cli/linux.nix ];
-}

@@ -37,8 +37,6 @@ The CLI, desktop, and personal entry points assemble per-user modules through `h
 
 | Module | Type | Owns | Used by |
 |---|---|---|---|
-| `modules/features/shell` | NixOS + Home Manager | Zsh login shell and the `modules/cli` Home Manager aggregator | `modules/cli` |
-| `modules/features/desktop` | NixOS + Home Manager | Desktop platform, theme, session, Sway, Waybar, Rofi, and Blueman dconf | `modules/desktop` |
 | `modules/features/rofi-apps` | NixOS + Home Manager | Enables the upstream `rofi-hub` app set for system or user scope | `modules/desktop` (NixOS side) |
 | `modules/features/flatpak` | NixOS + Home Manager | Flatpak inventory, system reconciliation, and user reconciliation | `modules/personal` |
 | `modules/features/developer-tools` | NixOS + Home Manager | External uv/npm manifest and user reconciliation | `modules/personal` |
@@ -47,8 +45,9 @@ The CLI, desktop, and personal entry points assemble per-user modules through `h
 
 | Module | Type | Owns | Used by |
 |---|---|---|---|
-| `modules/cli/home.nix` | Home Manager | Shell, terminal, and XDG aggregation | `modules/features/shell/home.nix` |
-| `modules/cli/shell` | Home Manager | Zsh, Neovim, Starship, fzf, Zoxide, Direnv, aliases, and opt-in Fastfetch | `modules/cli` |
+| `modules/cli/home.nix` | Home Manager | Shell, Neovim, terminal, and XDG aggregation | `modules/cli` |
+| `modules/cli/shell` | Home Manager | Zsh, Bash, Starship, fzf, Zoxide, Direnv, shared aliases, and opt-in Fastfetch | `modules/cli` |
+| `modules/cli/nvim` | Home Manager | Neovim plugins, LSP servers, and the Lua config in `init.lua` | `modules/cli` |
 | `modules/cli/terminal.nix` | Home Manager | Foot, Tmux, and Yazi | `modules/cli` |
 | `modules/cli/xdg.nix` | Home Manager | XDG folders and terminal dconf | `modules/cli` |
 
@@ -56,9 +55,9 @@ The CLI, desktop, and personal entry points assemble per-user modules through `h
 
 | Module | Type | Owns | Used by |
 |---|---|---|---|
-| `modules/desktop/linux.nix` | NixOS | SDDM, audio, input method, portal, Qt, nix-ld, MIME defaults, and the desktop platform | `modules/features/desktop` |
+| `modules/desktop/linux.nix` | NixOS | SDDM, audio, input method, portal, Qt, nix-ld, MIME defaults, and the desktop platform | `modules/desktop` |
 | `modules/desktop/mime.nix` | NixOS | System MIME defaults in `/etc/xdg/mimeapps.list` | Desktop default |
-| `modules/desktop/home.nix` | Home Manager | Theme, session, input method, Sway, Waybar, and Rofi | `modules/features/desktop/home.nix` |
+| `modules/desktop/home.nix` | Home Manager | Theme, session, input method, Sway, Waybar, Rofi, and Blueman dconf | `modules/desktop` |
 | `modules/desktop/packages.nix` | NixOS | Desktop integration packages, fonts, cursors, and the Rofi override | Desktop default |
 | `modules/desktop/bluetooth.nix` | NixOS | Blueman service, D-Bus, and systemd packages | Desktop default |
 | `modules/desktop/session.nix` | Home Manager | Wallpaper portal, Dunst, Udiskie, Blueman, Cliphist, and Polkit user services | Desktop home |
