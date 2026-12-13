@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# App-grouped keybinding browser (sway / tmux / nvim / shell).
+# Parses the deployed configs, so the menu cannot drift from reality.
+# Set ROFI_KEYBINDS_LIST=1 to print the entries instead of opening rofi.
+
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+
+list() {
+  # --- sway: bindsym lines under "# --- Section ---" markers ---
+  if [[ -f "$config_home/sway/config" ]]; then
+    awk '
+      /^# --- / {
+        section = $0
+        sub(/^# --- /, "", section)
+        sub(/ ---$/, "", section)
+        pending = section
+        next
+      }
+      /^bindsym/ {
+        i = 2
+        while ($i ~ /^--/) i++
+        combo = $i
+        desc = ""
+        for (j = i + 1; j <= NF; j++) desc = desc (j > i + 1 ? " " : "") $j
+        sub(/^exec /, "", desc)
+        gsub(/\$mod/, "Super", combo)
+        gsub(/Shift\+bar/, "|", combo)
+        if (pending != shown) {
+          print "## sway — " pending
+          shown = pending
+        }
+        print combo "  " desc
+      }
+    ' "$config_home/sway/config" |
+      sed -E 's#"/nix/store/[^"]*/bin/([^"/ ]+)"#\1#g'
+  fi
+
+  # --- tmux: bind lines in the generated config ---
+  if [[ -f "$config_home/tmux/tmux.conf" ]]; then
+    awk '
+      /\\$/ { buf = buf $0; sub(/\\$/, "", buf); next }
+      {
+        line = buf $0
+        buf = ""
+        if (match(line, /^# --- (.+) ---$/, m)) {
+          pending = m[1]
+          next
+        }
+        if (line ~ /^bind( |$)/) {
+          if (match(line, /^bind( -r)? +-N "([^"]+)" +([^ ]+) +(.*)$/, m)) {
+            key = m[3]
+            desc = m[2]
+          } else if (match(line, /^bind( -r)? +([^ ]+) +(.*)$/, m)) {
+            key = m[2]
+            desc = m[3]
+          } else {
+            next
+          }
+          if (key == "-T") next
+          semi = index(desc, " \\;")
+          if (semi > 0) desc = substr(desc, 1, semi - 1)
+          sub(/ -c .*$/, "", desc)
+          if (shown == "") {
+            print "## tmux"
+            shown = "tmux"
+          }
+          if (pending != "" && pending != shown_pending) {
+            print "## tmux — " pending
+            shown_pending = pending
+            shown = pending
+          }
+          print "prefix+" key "  " desc
+        }
+      }
+    ' "$config_home/tmux/tmux.conf"
+  fi
+
+  # --- nvim: map()/bufmap() calls and their preceding comments ---
+  if [[ -f "$config_home/nvim/init.lua" ]]; then
+    awk '
+      BEGIN {
+        special["<Leader>bd"] = "delete buffer (mini.bufremove)"
+        special["<Leader>e"] = "file explorer (oil, floating)"
+        special["<C-h>"] = "focus window left"
+        special["<C-j>"] = "focus window down"
+        special["<C-k>"] = "focus window up"
+        special["<C-l>"] = "focus window right"
+        special["<Esc>"] = "clear search highlight"
+        special["<"] = "indent left (keep selection)"
+        special[">"] = "indent right (keep selection)"
+        special["<Leader>w"] = "save file"
+        special["<Leader>tt"] = "terminal in a split"
+        special["<Leader>d"] = "diagnostic float"
+        special["<A-j>"] = "move line down"
+        special["<A-k>"] = "move line up"
+        pending = "nvim"
+      }
+      /^-- / {
+        c = $0
+        sub(/^-- /, "", c)
+        if (length(c) <= 45 && c ~ /^[A-Z]/) pending = c
+        next
+      }
+      /map\(|bufmap\(/ {
+        if ($0 ~ /bufmap\(/) pending = "LSP"
+        # Split on quotes: quoted strings land at even indexes.
+        n = split($0, p, "\"")
+        if ($0 ~ /map\(\{/) {
+          if (n < 8) next
+          lhs = p[6]
+          rhs = p[8]
+          # Single-quoted Lua strings (e.g. '"+y') leave a trailing "')".
+          # (Written without a literal quote: it would end the bash quoting.)
+          if (substr(rhs, length(rhs) - 1) == sprintf("%c", 39) ")") {
+            rhs = substr(rhs, 1, length(rhs) - 2)
+          }
+        } else if (n >= 7) {
+          lhs = p[4]
+          rhs = p[6]
+        } else if (n == 5) {
+          # Function/LSP maps: rhs is unquoted after the lhs string.
+          lhs = p[4]
+          rhs = p[5]
+          sub(/^[ ]*,[ ]*/, "", rhs)
+          sub(/\)[ ]*$/, "", rhs)
+        } else {
+          next
+        }
+        if (lhs in special) {
+          desc = special[lhs]
+        } else if (rhs == "+y") {
+          desc = "yank to clipboard"
+        } else if (rhs ~ /^function/) {
+          desc = pending
+        } else if (rhs ~ /^vim\.lsp\.buf\./) {
+          desc = rhs
+          sub(/^vim\.lsp\.buf\./, "LSP ", desc)
+          gsub(/_/, " ", desc)
+        } else {
+          desc = rhs
+          gsub(/<Cmd>/, "", desc)
+          gsub(/<CR>/, "", desc)
+        }
+        if (lhs == "<Esc>") {
+          lhs = "Esc"
+        } else if (lhs == "<" || lhs == ">") {
+          # Keep bare angle-bracket keys as-is.
+        } else {
+          gsub(/<Leader>/, "Space+", lhs)
+          gsub(/<C-/, "Ctrl+", lhs)
+          gsub(/<A-/, "Alt+", lhs)
+          gsub(/<M-/, "Alt+", lhs)
+          sub(/>$/, "", lhs)
+        }
+        if (pending != shown) {
+          print "## nvim" (pending == "nvim" ? "" : " — " pending)
+          shown = pending
+        }
+        print lhs "  " desc
+      }
+    ' "$config_home/nvim/init.lua"
+  fi
+
+  # --- shell: static, mirrors docs/KEYMAPS.md ---
+  cat <<'EOF'
+## shell
+→  accept autosuggestion (zsh / bash)
+Ctrl+r  fzf history search
+Ctrl+t  fzf insert file path
+Alt+c  fzf cd
+z <name>  zoxide jump
+EOF
+}
+
+if [[ "${ROFI_KEYBINDS_LIST:-}" == "1" ]]; then
+  list
+  exit 0
+fi
+
+entries="$(list)"
+
+# Selecting a section header reopens the full menu (headers are not actions).
+while true; do
+  selection="$(
+    printf '%s\n' "$entries" |
+      rofi -dmenu -i -p "Keybindings" \
+        -config "$config_home/rofi/keybinds.rasi" -format s
+  )" || break
+  case "$selection" in
+    "## "*) continue ;;
+    *) break ;;
+  esac
+done

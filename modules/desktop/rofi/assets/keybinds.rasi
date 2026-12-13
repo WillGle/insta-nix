@@ -1,0 +1,44 @@
+@theme "~/.config/rofi/theme.rasi"
+
+/* Two-column grid for the app-grouped binding browser (rofi-keybinds). */
+
+window {
+  width: 76%;
+  border: 1px;
+  padding: 10px;
+}
+
+mainbox {
+  spacing: 8px;
+  padding: 8px;
+}
+
+listview {
+  columns: 2;
+  lines: 12;
+  fixed-height: false;
+  spacing: 5px;
+  scrollbar: false;
+  border: 0px;
+  padding: 0px;
+}
+
+element {
+  children: [ element-text ];
+  padding: 6px 8px;
+  border: 1px;
+  border-radius: 9px;
+  border-color: @outline-soft;
+  background-color: @panel-bg;
+  text-color: @text;
+}
+
+element selected {
+  background-color: @accent;
+  text-color: @base;
+}
+
+element-text {
+  font: @mono-font;
+  vertical-align: 0.5;
+}

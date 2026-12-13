@@ -122,6 +122,7 @@ require("blink.cmp").setup({
 })
 
 -- LSP: servers are installed as packages by the Nix module.
+-- LSP
 vim.lsp.enable({ "nil_ls", "lua_ls", "bashls", "marksman" })
 vim.diagnostic.config({
   virtual_text = true,
