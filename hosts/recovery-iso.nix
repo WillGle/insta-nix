@@ -15,6 +15,8 @@ let
   inventory = import ./laptop/inventory.nix { inherit lib; };
 in
 {
+  boot.zfs.forceImportRoot = false;
+
   imports = [
     # Pinned official NixOS minimal installer modules (locked flake nixpkgs).
     (modulesPath + "/installer/cd-dvd/installation-cd-minimal.nix")
