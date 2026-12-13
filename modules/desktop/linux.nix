@@ -32,7 +32,6 @@ in
   ];
 
   services = {
-    flatpak.enable = true;
     upower.enable = true;
     acpid.enable = true;
     udisks2.enable = true;

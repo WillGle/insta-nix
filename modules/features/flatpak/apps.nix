@@ -1,5 +1,5 @@
 {
-  # Full-profile Flatpak inventory shared by hosts/laptop and hosts/will.
+  # Full-profile Flatpak inventory shared by hosts/laptop and hosts/personal.
   # Scope is explicit: user apps stay in user scope and Signal stays in system
   # scope. Versions are documentation only; no commit pin is recorded until it
   # is verified against Flathub.

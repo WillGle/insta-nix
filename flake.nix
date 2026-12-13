@@ -51,71 +51,23 @@
         ];
       };
 
-      mkHomeModule = homeModules: { config, ... }: {
-        home-manager = {
-          useGlobalPkgs = true;
-          useUserPackages = true;
-          backupFileExtension = "backup";
-          users.${config.primaryUser.username}.imports = homeModules;
-          extraSpecialArgs = {
-            inherit inputs self pkgsUnstable;
-          };
-        };
-      };
-
       mkHost =
-        {
-          hostModule,
-          homeModules ? [ ],
-        }:
+        hostModule:
         lib.nixosSystem {
           inherit system;
           specialArgs = {
             inherit inputs self pkgsUnstable;
           };
-          modules = [
-            hostModule
-          ]
-          ++ lib.optionals (homeModules != [ ]) [
-            home-manager.nixosModules.home-manager
-            (mkHomeModule homeModules)
-          ];
+          modules = [ hostModule ];
         };
-
-      willHomeModules = [
-        ./modules/users/will/home.nix
-        ./modules/features/shell/home.nix
-        ./modules/features/desktop/home.nix
-        ./modules/features/flatpak/home.nix
-        ./modules/features/developer-tools/home.nix
-      ];
 
       hostConfigs = {
-        laptop = mkHost {
-          hostModule = ./hosts/laptop/default.nix;
-          homeModules = willHomeModules;
-        };
-
-        laptop-base = mkHost {
-          hostModule = ./hosts/laptop/base.nix;
-        };
-
-        minimal = mkHost {
-          hostModule = ./hosts/minimal/default.nix;
-        };
-
-        # Stage 2 of the standard install: the full desktop/user profile on the
-        # machine that hosts/minimal already installed.
-        will = mkHost {
-          hostModule = ./hosts/will/default.nix;
-          homeModules = willHomeModules;
-        };
-
-        # D03 custom recovery ISO (pinned official NixOS ISO modules).
-        # Build: nix build .#nixosConfigurations.recovery-iso.config.system.build.isoImage
-        recovery-iso = mkHost {
-          hostModule = ./hosts/recovery-iso.nix;
-        };
+        laptop = mkHost ./hosts/laptop;
+        laptop-base = mkHost ./hosts/laptop/base.nix;
+        minimal = mkHost ./hosts/minimal;
+        workspace = mkHost ./hosts/workspace;
+        personal = mkHost ./hosts/personal;
+        recovery-iso = mkHost ./hosts/recovery-iso.nix;
       };
 
       homeCleanupBin =

@@ -4,14 +4,14 @@
   ...
 }:
 {
-  # Laptop identity and composition. The full desktop/user stack lives in
-  # modules/profiles/will; this host adds the machine's hardware policy.
   imports = [
     ./common.nix
     ./capabilities.nix
     ./power.nix
     ./backup.nix
-    ../../modules/profiles/will
+    ../../modules/cli
+    ../../modules/desktop
+    ../../modules/personal
     ../../modules/system/hardware/graphics-amd.nix
   ];
 

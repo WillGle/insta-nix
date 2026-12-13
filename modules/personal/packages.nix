@@ -8,15 +8,12 @@ let
 in
 {
   # Full-profile diagnostics, benchmarks, network, and media tools shared by
-  # hosts/laptop and hosts/will. Machine-only packages stay in the host.
+  # hosts/laptop and hosts/personal. Machine-only packages stay in the host.
   environment.systemPackages = with pkgs; [
     # CLI utilities
     btop
     chafa
     curl
-    eza
-    fastfetch
-    fd
     gawk
     gdu
     glmark2
@@ -30,7 +27,6 @@ in
     nvtopPackages.amd
     p7zip
     poppler-utils
-    ripgrep
     ryzen-monitor-ng
     s-tui
     stressapptest
@@ -69,7 +65,6 @@ in
 
     # Shell & version control
     bash
-    git
     gh
     gnumake
 

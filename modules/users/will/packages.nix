@@ -10,7 +10,7 @@ in
 {
   # Personal applications belong to the user profile. Genuinely system-wide
   # tools, services, and desktop integration live in environment.systemPackages
-  # under modules/profiles/will/packages.nix or a machine-specific host.
+  # under modules/personal/packages.nix or a machine-specific host.
   #
   # Self-updating GUI apps come from Flathub instead: Brave, VS Code,
   # Obsidian, Discord, LosslessCut, Zotero, and Signal. The CAD/EDA/3D tools are also

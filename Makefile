@@ -2,7 +2,7 @@
 # the low-level dispatcher. The fast and release validation lanes remain
 # scripts/validate-fast.sh and scripts/validate-release.sh.
 HOST ?= laptop
-HOSTS ?= laptop laptop-base minimal will
+HOSTS ?= laptop laptop-base minimal workspace personal
 FLAKE ?= git+file://$(CURDIR)
 RELEASE_ARGS ?=
 

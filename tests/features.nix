@@ -72,7 +72,7 @@ in
   feature-desktop = check "desktop" ''
     test ${bool desktopOn.config.services.displayManager.sddm.enable} = true
     test ${bool desktopOn.config.programs.sway.enable} = true
-    test ${bool desktopOn.config.services.flatpak.enable} = true
+    test ${bool desktopOn.config.services.flatpak.enable} = false
     test ${bool desktopOff.config.services.displayManager.sddm.enable} = false
     test ${bool desktopOff.config.programs.sway.enable} = false
   '';
