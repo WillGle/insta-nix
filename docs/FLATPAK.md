@@ -7,8 +7,8 @@ Flatpak apps are not part of the NixOS build. `nixos-rebuild switch` installs
 the Flatpak runtime, but it does not reinstall these apps.
 
 The app list is in `modules/features/flatpak/apps.nix`.
-`modules/applications/flatpak.nix` checks it. The full `will` profile uses this
-list for both `laptop` and `will`. `minimal` and recovery do not get these apps.
+`modules/applications/flatpak.nix` checks it. The full `personal` profile uses this
+list for both `laptop` and `personal`. `minimal` and recovery do not get these apps.
 
 The manifest is at `/etc/insta-nix/flatpak/manifest.json`. Builds never install
 an app. You install them in a separate sync step.
@@ -89,7 +89,7 @@ Lock and status files use mode `0700`.
 ## Scope and versions
 
 - Flatpak is enabled system-wide by the desktop feature
-  (`modules/desktop/default.nix`).
+  (`modules/personal/linux.nix`).
 - User apps use **user scope**. Signal uses **system scope**.
 - Scope is recorded for each entry. It is never inferred or changed
   automatically.

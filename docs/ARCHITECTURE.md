@@ -71,9 +71,10 @@ packages.<system>.<app>
 checks.<system>.feature-<name>
 ```
 
-`mkHost` takes `homeModules = [ ... ]` and passes the same `inputs`, `self`, and
-`pkgsUnstable` to NixOS and Home Manager. The `self` argument lets modules use
-flake packages without copying package definitions or adding an overlay.
+`mkHost` loads a host module and passes `inputs`, `self`, and `pkgsUnstable`.
+Hosts import features directly through their `default.nix` entry points.
+Those modules import `linux.nix` for NixOS settings and share Home Manager
+setup through `base/home.nix`.
 
 The `shell` and `desktop` feature modules use `primaryUser.username`, which is
 declared by `base`. Import `base` (or declare the option) when using those
@@ -92,8 +93,8 @@ modules outside this repository.
 1. Create `modules/features/<name>/default.nix` for NixOS configuration.
 2. Create `modules/features/<name>/home.nix` for Home Manager configuration.
 3. Import implementation modules; do not import another feature.
-4. Add the feature to a profile.
-5. Add its Home Manager module to the host's `homeModules` list in `flake.nix`.
+4. Add the feature to the host or its parent module.
+5. Add its Home Manager module to the relevant entry point's `home-manager.users.<name>.imports` list.
 6. Expose `nixosModules.<name>` and `homeManagerModules.<name>`.
 7. Add a `feature-<name>` check under `tests/features.nix`.
 8. Document the ownership in `modules/README.md`.

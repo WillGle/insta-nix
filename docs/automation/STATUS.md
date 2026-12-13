@@ -27,9 +27,9 @@ checkout.
   install are still disabled or unverified.
 - Daily loop: `make quick` (about 20 seconds), `make build`, `make switch`, and
   `insta-nix doctor`.
-- Standard install: install `minimal`, then keep it or switch to `will`:
-  `sudo nixos-rebuild switch --flake path:/etc/nixos#will`.
-- `will` reuses the hardware config from `minimal`. It was evaluated and built,
+- Standard install: install `minimal`, then keep it or switch to `personal`:
+  `sudo nixos-rebuild switch --flake path:/etc/nixos#personal`.
+- `personal` reuses the hardware config from `minimal`. It was evaluated and built,
   but not switched on real hardware.
 - Release gate: `make release` or `./scripts/validate-release.sh`.
 - CI: pull requests run static checks and the test host VM. Pushes to `main`,

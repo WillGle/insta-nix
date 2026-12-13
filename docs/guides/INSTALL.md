@@ -2,8 +2,7 @@
 
 There are two install paths:
 
-1. Standard bootstrap: install `minimal` from the NixOS live ISO. Then keep it
-   or switch to `will`.
+1. Standard bootstrap: install `minimal`, `workspace`, or `personal` from the NixOS live ISO.
 2. Verified release installer: install a checked release from another machine.
    This is the production path.
 
@@ -25,15 +24,21 @@ curl -fsSL https://raw.githubusercontent.com/WillGle/insta-nix/main/scripts/inst
   | sudo bash -s -- /dev/nvme0n1
 ```
 
-From a checkout, `scripts/install-minimal.sh` or
-`make install-minimal disk=/dev/...` does the same.
+From a checkout, choose the target host explicitly:
 
-The installer:
+```bash
+sudo ./scripts/install-minimal.sh --host workspace /dev/disk/by-id/<target-disk>
+```
 
-- installs `minimal` (console-first)
-- copies the repo to `/etc/nixos`
-- enables SSH on port 2222 once you add a key to
-  `hosts/laptop/ssh-keys.nix`
+| Host | First boot |
+|---|---|
+| `minimal` (default) | Console and SSH |
+| `workspace` | Sway, Foot, Neovim, tmux, Zsh, and fzf |
+| `personal` | Shared workspace plus Will's apps and services |
+
+The installer generates the hardware configuration, copies the repo to
+`/etc/nixos`, and prompts for the password for `will`. SSH uses port 2222 and
+accepts keys from `hosts/laptop/ssh-keys.nix`.
 
 One-line install with a key:
 
@@ -45,13 +50,13 @@ curl -fsSL https://raw.githubusercontent.com/WillGle/insta-nix/main/scripts/inst
 After first boot, choose one:
 
 1. Keep `minimal` and set it up yourself.
-2. Switch to the full `will` profile:
+2. Switch to the full `personal` profile:
 
    ```bash
-   sudo nixos-rebuild switch --flake path:/etc/nixos#will
+   sudo nixos-rebuild switch --flake path:/etc/nixos#personal
    ```
 
-   `will` reuses the hardware config from `minimal`. It does not repartition
+   `personal` reuses the hardware config from `minimal`. It does not repartition
    the disk. For custom hardware or policy, copy a host from `hosts/laptop`.
 
 The rest of this guide is the verified release path. It is still the production

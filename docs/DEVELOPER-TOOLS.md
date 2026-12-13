@@ -9,8 +9,8 @@ exception.
 
 The tool list is `instaNix.developerTools.tools`. It is empty until owner
 decision O08. Add approved records in `modules/features/developer-tools/`.
-`modules/applications/developer-tools.nix` checks them. The full `will` profile
-uses this feature for both `laptop` and `will`. `minimal` and recovery do not
+`modules/applications/developer-tools.nix` checks them. The full `personal` profile
+uses this feature for both `laptop` and `personal`. `minimal` and recovery do not
 get these tools.
 
 Builds never install a tool. The manifest is at

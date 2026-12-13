@@ -22,7 +22,7 @@ script or host policy already does the job.
       low-level dispatcher.
 - [x] Add the standard `make install-minimal` bootstrap and SSH key injection.
 - [x] Formalize the two-stage flow: minimal bootstrap, then optional full
-      `will` profile.
+      `personal` profile.
 - [x] Remove the disabled first-boot, deployment, orchestration, and known-good
       stack from `install/` and its tests/docs.
 - [x] Add `make install`, `make build-all`, and `make test` as thin Makefile

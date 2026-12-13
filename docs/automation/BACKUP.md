@@ -24,7 +24,7 @@ Components:
 - The owner must enable the module after those checks. An agent must not run a
   real backup or `restic init`.
 - `hosts/laptop/backup.nix` owns the proposed disabled source list. The shared
-  `will` profile loads the backup module; `hosts/laptop` adds the laptop
+  `personal` profile loads the backup module; `hosts/laptop` adds the laptop
   policy.
 - `hosts/laptop/base.nix` imports it only so restore tools are available.
   Recovery does not schedule a backup.

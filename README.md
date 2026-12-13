@@ -4,30 +4,31 @@ NixOS config for:
 
 - one AMD laptop
 - a small `minimal` install
-- an optional full `will` desktop
+- a shared `workspace` desktop
+- a full `personal` desktop with personal apps
 - a recovery ISO
 
 Day-to-day changes are fast. Releases are checked in a VM and can be rolled
 back.
 
+## Portable workspace
+
+The `workspace`, `personal`, and `laptop` hosts share the `modules/cli` and `modules/desktop`
+module entry points. Together they configure Sway, Foot, Neovim, tmux, Zsh, and fzf. Will's personal apps are
+declared in [the user package list](./modules/users/will/packages.nix).
+
 ## Quick start
 
-Blank UEFI machine, from the NixOS live ISO:
+From a checkout on a NixOS live ISO booted in UEFI mode:
 
 ```bash
-# Warning: this wipes the disk.
-curl -fsSL https://raw.githubusercontent.com/WillGle/insta-nix/main/scripts/install-minimal.sh \
-  | sudo bash -s -- /dev/nvme0n1
+# Warning: this wipes the selected disk.
+sudo ./scripts/install-minimal.sh --host workspace /dev/disk/by-id/<target-disk>
 ```
 
-After reboot, choose one:
-
-- Keep `minimal` and set it up yourself.
-- Install the full `will` profile:
-
-```bash
-sudo nixos-rebuild switch --flake path:/etc/nixos#will
-```
+Choose `--host personal` for the workspace plus Will's apps and services. Omitting
+`--host` installs the console-first `minimal` host. See
+[installation options](./docs/guides/INSTALL.md).
 
 Daily loop on the laptop:
 
@@ -44,17 +45,17 @@ insta-nix doctor
 | Command | What it does |
 |---|---|
 | `make install` | Verified release installer. Partitions the disk, checks the release, and installs the base. |
-| `make install-minimal disk=/dev/...` | Wipes the disk, creates a 512 MiB FAT32 ESP and ext4 root, formats both, and installs `minimal`. No swap. |
-| `make switch` | Apply the laptop config. Use `HOST=will` after a minimal install. |
+| `make install-minimal disk=/dev/...` | Formats the target disk and installs the selected host. Pass `host=workspace` or `host=personal` to install a desktop. |
+| `make switch` | Apply the laptop config. Use `HOST=personal` after a minimal install. |
 | `make build` | Build the laptop closure. |
-| `make build-all` | Build `laptop`, `laptop-base`, `minimal`, and `will`. |
+| `make build-all` | Build `laptop`, `laptop-base`, `minimal`, `workspace`, and `personal`. |
 | `make test` | Boot the test host in a VM. |
 | `make diff` | Compare the next closure with the running system. |
 | `make update` | Update flake inputs. |
 | `make quick` | Check the diff, format/lint changed Nix, and evaluate all hosts. |
 | `make check` | Full local validation. |
 | `make release` | Release gate: closures, VM tests, runtime and Restic checks. |
-| `make bench-startup` | Measure Fish and Neovim startup. |
+| `make bench-startup` | Measure Zsh and Neovim startup. |
 | `make clean` | Remove build links and old generations. |
 
 `make install` uses the verified release installer, not a raw `disko` wrapper.
@@ -99,14 +100,14 @@ curl -fsSL https://raw.githubusercontent.com/WillGle/insta-nix/main/scripts/inst
 After reboot, choose one:
 
 - Keep `minimal` and configure it yourself.
-- Switch to the full `will` profile: desktop, Home Manager, and the shared
+- Switch to the full `personal` profile: desktop, Home Manager, and the shared
   app/tool set.
 
 ```bash
-sudo nixos-rebuild switch --flake path:/etc/nixos#will
+sudo nixos-rebuild switch --flake path:/etc/nixos#personal
 ```
 
-`will` reuses the hardware config from `minimal` and does not repartition the
+`personal` reuses the hardware config from `minimal` and does not repartition the
 disk. For custom hardware or policy, copy a host from `hosts/laptop`.
 
 The desktop is built on the target, not on the live USB.
@@ -132,8 +133,8 @@ before `make quick` or `make build`.
 - **Fast daily loop, strict release loop.** Do not use the release gate as the
   edit loop.
 - **One main machine, shared full profile.** `hosts/laptop/` owns the laptop's
-  identity, hardware, and machine policy. `modules/profiles/will/` owns the
-  full desktop and user stack shared with `hosts/will`.
+  identity, hardware, and machine policy. The CLI and desktop modules provide
+  the workspace. `modules/personal/` adds Will’s apps and services.
 - **Measure performance.** Startup and resource budgets live in
   [`docs/guides/HARDWARE_BENCHMARK.md`](./docs/guides/HARDWARE_BENCHMARK.md).
   Fastfetch is opt-in as `ff`; Waybar polls every 10–30 seconds.
@@ -153,7 +154,7 @@ Measured on the laptop:
 | Fish interactive startup | ~40 ms |
 | Neovim headless startup | ~18 ms |
 
-Fish uses `useBabelfish` to translate the NixOS environment once at build time
+Fish uses `useBabelzsh` to translate the NixOS environment once at build time
 instead of spawning `fenv`/bash on every shell. Re-measure after `make switch`:
 
 ```bash
@@ -168,7 +169,7 @@ make bench-startup
 ├── Makefile
 ├── install.sh
 ├── base/          # shared headless baseline
-├── hosts/         # laptop, laptop-base, minimal, recovery ISO, test, will
+├── hosts/         # laptop, laptop-base, minimal, workspace, personal, recovery ISO, test
 ├── install/       # verified release installer and backup data tool
 ├── modules/       # cli, desktop, features, profiles, system, users, lib
 ├── pkgs/          # packages and overlays

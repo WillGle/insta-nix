@@ -1,10 +1,10 @@
 # Add a custom host
 
-Most machines do not need this. If you installed `minimal` and want the full
-desktop, switch to `will`:
+Most machines do not need this. If you installed `minimal` and want the shared
+desktop, switch to `workspace`:
 
 ```bash
-sudo nixos-rebuild switch --flake path:/etc/nixos#will
+sudo nixos-rebuild switch --flake path:/etc/nixos#workspace
 ```
 
 Create a custom host only when the machine needs its own hardware, storage,
@@ -13,7 +13,7 @@ power, or policy settings. If NixOS is not installed yet, follow
 
 ## What you need
 
-- A host ID, such as `laptop`, `minimal`, or `will`.
+- A host ID, such as `laptop`, `minimal`, or `personal`.
 - A username for `primaryUser.username`.
 - A hardware config from `nixos-generate-config`.
 
@@ -29,12 +29,10 @@ Add these files:
 |---|---|
 | `hardware.nix` | Disk mounts, drivers, and `initrd` settings. The installer creates it. Edit it only when hardware changes. |
 | `default.nix` | Host name, user, firewall, mounts, swap, groups, boot loader, Nix settings, and udev rules. |
-| `packages.nix` (optional) | Tools for this machine only. Shared tools live in `modules/profiles/will/packages.nix`. |
+| `packages.nix` (optional) | Tools for this machine only. Shared tools live in `modules/personal/packages.nix`. |
 
-Do not create a `home.nix` in the host folder. Home Manager configuration lives
-in `modules/features/<name>/home.nix` and `modules/users/`. The flake assembles
-those modules into the host's `homeModules` list. Keep assets next to the module
-that uses them.
+The host imports its features directly from `modules/`. Each feature adds
+its Home Manager configuration for the primary user where needed.
 
 ## 2. Write `hosts/<host-id>/default.nix`
 
@@ -46,8 +44,8 @@ that uses them.
     ../../base/default.nix
     ../../modules/users/will/default.nix
     ../../modules/system/ssh
-    # Full desktop and shared user stack:
-    # ../../modules/profiles/will
+    ../../modules/cli
+    ../../modules/desktop
   ];
 
   primaryUser.username = "<username>";
@@ -56,24 +54,14 @@ that uses them.
 }
 ```
 
-The host owns hardware and policy. `modules/profiles/will` is the shared full
-desktop. Do not copy the laptop's AMD power or LLM settings to another machine
-without checking them first.
+The host owns hardware and policy. Import `modules/personal` if the host
+also needs Will's apps and services.
 
 ## 3. Add the host to `flake.nix`
 
 ```nix
-nixosConfigurations.<host-id> = mkHost {
-  hostModule = ./hosts/<host-id>/default.nix;
-  # Omit this if the machine does not need Home Manager.
-  homeModules = [
-    ./modules/users/will/home.nix
-    ./modules/features/shell/home.nix
-    ./modules/features/desktop/home.nix
-    ./modules/features/flatpak/home.nix
-    ./modules/features/developer-tools/home.nix
-  ];
-};
+# Inside hostConfigs
+<host-id> = mkHost ./hosts/<host-id>;
 ```
 
 ## 4. Validate
@@ -92,6 +80,6 @@ store.
 
 ## Disk labels
 
-`minimal` and `will` use placeholder labels until the installer writes the
+`minimal`, `workspace`, and `personal` use placeholder labels until the installer writes the
 real hardware config. Check the root and EFI disks before you boot or install.
 Do not use labels to choose or format a disk automatically.
