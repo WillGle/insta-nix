@@ -148,7 +148,7 @@
     "exec": "$HOME/.local/bin/waybar-systemd-failed",
     "return-type": "json",
     "interval": 30,
-    "on-click": "setsid -f $HOME/.local/bin/rofi-keybinds",
+    "on-click": "setsid -f rofi-keybinds",
     "tooltip": true
   },
   "tray": {}

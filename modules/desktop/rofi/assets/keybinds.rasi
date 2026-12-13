@@ -1,44 +1,76 @@
+/* Upstream rofi-keybinds layered theme, verbatim except listview columns
+   (3 -> 2). The @theme tilde form matches the other assets in this repo. */
 @theme "~/.config/rofi/theme.rasi"
 
-/* Two-column grid for the app-grouped binding browser (rofi-keybinds). */
+configuration {
+    show-icons: false;
+    disable-history: true;
+    hover-select: false;
+    cycle: true;
+    matching: "fuzzy";
+}
 
 window {
-  width: 76%;
-  border: 1px;
-  padding: 10px;
+    width: calc( ( 96ch + 64px ) min 94% );
+    location: center;
+    anchor: center;
+    border: 1px;
+    border-radius: 12px;
+    padding: 12px;
 }
 
 mainbox {
-  spacing: 8px;
-  padding: 8px;
+    children: [ inputbar, message, listview ];
+    spacing: 10px;
+    padding: 0;
+}
+
+inputbar {
+    padding: 8px 12px;
+    border: 1px;
+    border-radius: 8px;
+    children: [ prompt, entry ];
+    spacing: 10px;
+}
+
+message {
+    padding: 0px 12px;
+    border: 0;
+}
+
+textbox {
+    padding: 0;
+    border: 0;
+}
+
+entry {
+    placeholder: "Type to filter";
 }
 
 listview {
-  columns: 2;
-  lines: 12;
-  fixed-height: false;
-  spacing: 5px;
-  scrollbar: false;
-  border: 0px;
-  padding: 0px;
+    columns: 2;
+    lines: 9;
+    scrollbar: false;
+    cycle: true;
+    dynamic: true;
+    fixed-height: false;
+    padding: 4px;
+    border: 1px;
+    border-radius: 8px;
+    spacing: 0;
 }
 
 element {
-  children: [ element-text ];
-  padding: 6px 8px;
-  border: 1px;
-  border-radius: 9px;
-  border-color: @outline-soft;
-  background-color: @panel-bg;
-  text-color: @text;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 0;
+    spacing: 8px;
 }
 
-element selected {
-  background-color: @accent;
-  text-color: @base;
+element-icon {
+    size: 1.2em;
 }
 
 element-text {
-  font: @mono-font;
-  vertical-align: 0.5;
+    vertical-align: 0.5;
 }

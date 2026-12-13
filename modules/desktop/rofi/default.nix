@@ -1,35 +1,12 @@
 {
   config,
-  lib,
-  pkgs,
   ...
 }:
 let
   themeGeneratedDir = "${config.xdg.configHome}/theme/generated/current";
   generatedLink = path: config.lib.file.mkOutOfStoreSymlink "${themeGeneratedDir}/${path}";
-
-  scripts = import ../../lib/mk-home-script.nix {
-    inherit pkgs lib;
-    defaultDir = ./.;
-  };
-  inherit (scripts) mkScript scriptFile;
-
-  # Local replacement for the upstream rofi-keybinds: grouped by app
-  # (sway/tmux/nvim/shell) and parsed from the deployed configs.
-  keybinds = mkScript {
-    name = "rofi-keybinds";
-    runtimeInputs = with pkgs; [
-      coreutils
-      gawk
-      gnugrep
-      gnused
-      rofi
-    ];
-  };
 in
 {
-  home.file.".local/bin/rofi-keybinds" = scriptFile keybinds;
-
   xdg.configFile = {
     "rofi/config.rasi".source = ./assets/config.rasi;
     "rofi/calc.rasi".text = ''
