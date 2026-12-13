@@ -1,5 +1,5 @@
 {
   imports = [
-    ../../desktop/default.nix
+    ../../desktop/linux.nix
   ];
 }
