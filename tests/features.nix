@@ -64,9 +64,9 @@ let
 in
 {
   feature-shell = check "shell" ''
-    test ${bool shellOn.config.programs.fish.enable} = true
-    test ${bool (shellOn.config.users.users.will.shell == pkgs.fish)} = true
-    test ${bool shellOff.config.programs.fish.enable} = false
+    test ${bool shellOn.config.programs.zsh.enable} = true
+    test ${bool (shellOn.config.users.users.will.shell == pkgs.zsh)} = true
+    test ${bool shellOff.config.programs.zsh.enable} = false
   '';
 
   feature-desktop = check "desktop" ''

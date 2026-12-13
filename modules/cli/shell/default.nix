@@ -1,7 +1,11 @@
-_:
+{ config, pkgs, ... }:
 
 {
   home = {
+    packages = [ pkgs.blesh ];
+
+    sessionPath = [ "$HOME/.cargo/bin" ];
+
     sessionVariables = {
       TERMINAL = "foot";
       SUPERPOWERS_DISABLE_TELEMETRY = "1";
@@ -13,27 +17,49 @@ _:
   };
 
   programs = {
-    fish = {
+    bash = {
       enable = true;
-      shellInit = ''
-        fish_add_path "$HOME/.cargo/bin"
-      '';
-      interactiveShellInit = ''
-        set fish_greeting
-      '';
+      enableCompletion = true;
       shellAliases = {
         ff = "fastfetch --config ~/.config/fastfetch/config.jsonc";
         ll = "eza -la --icons";
         gs = "git status";
         ".." = "cd ..";
         k = "kubectl";
-        zed = "zeditor";
+      };
+      initExtra = ''
+        [[ $- == *i* ]] && source ${pkgs.blesh}/share/blesh/ble.sh
+        export PATH="$HOME/.cargo/bin:$PATH"
+      '';
+    };
+
+    neovim = {
+      enable = true;
+      defaultEditor = true;
+      vimAlias = true;
+      withRuby = true;
+      withPython3 = true;
+    };
+
+    zsh = {
+      dotDir = config.home.homeDirectory;
+      enable = true;
+      autosuggestion.enable = true;
+      syntaxHighlighting.enable = true;
+      shellAliases = {
+        ff = "fastfetch --config ~/.config/fastfetch/config.jsonc";
+        ll = "eza -la --icons";
+        gs = "git status";
+        ".." = "cd ..";
+        k = "kubectl";
       };
     };
 
+    # Full two-line prompt with the fixed Proxmox palette (not OS-theme derived).
     starship = {
       enable = true;
-      enableFishIntegration = true;
+      enableZshIntegration = true;
+      enableBashIntegration = true;
 
       settings = {
         add_newline = false;
@@ -138,20 +164,21 @@ _:
 
     zoxide = {
       enable = true;
-      enableFishIntegration = true;
+      enableZshIntegration = true;
+      enableBashIntegration = true;
     };
 
     fzf = {
       enable = true;
-      enableFishIntegration = true;
+      enableZshIntegration = true;
+      enableBashIntegration = true;
     };
 
     direnv = {
       enable = true;
       nix-direnv.enable = true;
-      # Bash startup is externally owned; avoid duplicate hooks if later managed here.
-      enableBashIntegration = false;
-      enableZshIntegration = false;
+      enableBashIntegration = true;
+      enableZshIntegration = true;
     };
   };
 }

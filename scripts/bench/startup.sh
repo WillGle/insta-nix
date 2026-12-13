@@ -65,7 +65,7 @@ positive_integer runs "$runs"
 positive_integer warmup "$warmup"
 [[ -n "$output" ]] || die '--output must not be empty'
 
-for command in hyperfine fish nvim; do
+for command in hyperfine zsh nvim; do
   command -v "$command" >/dev/null 2>&1 ||
     die "$command is required; enter nix develop or install it"
 done
@@ -73,7 +73,7 @@ done
 mkdir -p -- "$(dirname -- "$output")"
 
 hyperfine --warmup "$warmup" --runs "$runs" \
-  --command-name 'fish -i' 'fish -i -c exit' \
+  --command-name 'zsh -i' 'zsh -i -c exit' \
   --command-name 'nvim' 'nvim --headless +qa' \
   --export-json "$output"
 

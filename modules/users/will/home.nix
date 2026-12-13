@@ -11,5 +11,9 @@
     stateVersion = "25.11";
   };
 
-  programs.home-manager.enable = true;
+  programs = {
+    home-manager.enable = true;
+    bash.shellAliases.zed = "zeditor";
+    zsh.shellAliases.zed = "zeditor";
+  };
 }

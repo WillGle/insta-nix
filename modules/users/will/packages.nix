@@ -20,7 +20,6 @@ in
     # Editors & search
     # Zed is packaged here because its Flatpak cannot access /etc/nixos.
     pkgsUnstable.zed-editor
-    neovim
     recoll
 
     # Browsers (Brave is installed from Flathub as com.brave.Browser)
