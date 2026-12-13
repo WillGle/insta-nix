@@ -29,10 +29,11 @@ opt.updatetime = 250
 
 local map = vim.keymap.set
 
--- Save / clear search highlight
-map("n", "<C-s>", "<Cmd>w<CR>")
-map({ "n", "x" }, "<Esc>", "<Cmd>noh<CR>")
-map("i", "jk", "<Esc>")
+-- Save / clear search highlight (no insert-mode escape remap: keeps
+-- Vietnamese input sequences like "jk" intact; <C-s> would fight the
+-- terminal flow-control key and the tmux resurrect binding).
+map("n", "<Leader>w", "<Cmd>w<CR>")
+map("n", "<Esc>", "<Cmd>noh<CR>")
 
 -- Window navigation (tmux keeps plain Ctrl with apps; prefix is C-Space)
 map("n", "<C-h>", "<C-w>h")
@@ -40,16 +41,27 @@ map("n", "<C-j>", "<C-w>j")
 map("n", "<C-k>", "<C-w>k")
 map("n", "<C-l>", "<C-w>l")
 
+-- Splits mirror tmux prefix+| / prefix+- and sway Mod+| / Mod+-
+map("n", "<Leader>|", "<Cmd>vsplit<CR>")
+map("n", "<Leader>-", "<Cmd>split<CR>")
+
+-- Resize with Ctrl+arrows (sway/tmux use Shift+hjkl at their layers)
+map("n", "<C-Up>", "<Cmd>resize +2<CR>")
+map("n", "<C-Down>", "<Cmd>resize -2<CR>")
+map("n", "<C-Left>", "<Cmd>vertical resize -2<CR>")
+map("n", "<C-Right>", "<Cmd>vertical resize +2<CR>")
+
 -- Stay in visual mode when indenting; move lines with Alt
 map("v", "<", "<gv")
 map("v", ">", ">gv")
 map("v", "<A-j>", ":m '>+1<CR>gv=gv")
 map("v", "<A-k>", ":m '<-2<CR>gv=gv")
 
--- Clipboard
+-- Clipboard: <Leader>y is the yank operator; paths copy under <Leader>c
+-- (a <Leader>yF sequence would stall on the operator's timeout).
 map({ "n", "x" }, "<Leader>y", '"+y')
-map("n", "<Leader>yF", "<Cmd>let @+ = expand('%:p:~')<CR>")
-map("n", "<Leader>yf", "<Cmd>let @+ = expand('%')<CR>")
+map("n", "<Leader>cp", "<Cmd>let @+ = expand('%:.')<CR>")
+map("n", "<Leader>cP", "<Cmd>let @+ = expand('%:p:~')<CR>")
 
 -- Buffers
 map("n", "<Leader>bn", "<Cmd>bnext<CR>")
@@ -57,6 +69,9 @@ map("n", "<Leader>bp", "<Cmd>bprev<CR>")
 map("n", "<Leader>bd", function()
   require("mini.bufremove").delete()
 end)
+
+-- Terminal in a split
+map("n", "<Leader>tt", "<Cmd>split<CR><Cmd>terminal<CR>")
 
 -- File explorer (oil)
 map("n", "<Leader>e", function()

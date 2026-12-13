@@ -31,6 +31,7 @@ This folder holds the tracked documentation. Put local-only notes in
 | Flatpak and other non-nixpkgs apps | [`FLATPAK.md`](./FLATPAK.md) |
 | External uv and npm tools | [`DEVELOPER-TOOLS.md`](./DEVELOPER-TOOLS.md) |
 | Yazi keys and features | [`YAZI_USAGE.md`](./YAZI_USAGE.md) |
+| Keyboard shortcuts across sway/tmux/nvim/shell | [`KEYMAPS.md`](./KEYMAPS.md) |
 | Atomic Note task queue | [`ATOMIC_NOTE_USAGE.md`](./ATOMIC_NOTE_USAGE.md) |
 | Rofi apps and Screen Time | [Upstream docs](https://github.com/WillGle/rofi-hub) |
 

@@ -246,6 +246,14 @@ in
 
         # Reload configuration
         bind r source-file ~/.config/tmux/tmux.conf \; display-message "Tmux config reloaded!"
+
+        # Edit the Nix source of this config (generated file is read-only)
+        bind E split-window -v -c "#{pane_current_path}" "nvim /etc/nixos/modules/cli/terminal.nix"
+
+        # Window navigation: prefix+p/n cycle, prefix+Tab last window,
+        # prefix+0-9 jump directly (tmux defaults, stated explicitly).
+        bind p previous-window
+        bind n next-window
       '';
     };
   };

@@ -62,8 +62,8 @@ bindsym $mod+Escape exec rofi-hub-menu power
 bindsym $mod+w exec ~/.local/bin/toggle-waybar
 # Monitor setup
 bindsym $mod+p exec ~/.local/bin/monitor-setup
-# Lock screen
-bindsym $mod+l exec ~/.local/bin/theme-lock
+# Lock screen (Super+Alt+L; plain Super+L is focus right below)
+bindsym $mod+Alt+l exec ~/.local/bin/theme-lock
 # Close window
 bindsym $mod+q kill
 # Toggle floating
@@ -82,14 +82,15 @@ bindsym $mod+Alt+Shift+r exec "@rotate@" --all
 bindsym $mod+Alt+Control+r exec "@rotate@" --all --set 1
 
 # --- Focus ---
-# Focus left
+# Full hjkl + arrow set, mirroring tmux prefix+hjkl and nvim Ctrl+hjkl.
 bindsym $mod+h focus left
-# Focus right
-bindsym $mod+Right focus right
-# Focus up
+bindsym $mod+l focus right
 bindsym $mod+k focus up
-# Focus down
 bindsym $mod+j focus down
+bindsym $mod+Left focus left
+bindsym $mod+Right focus right
+bindsym $mod+Up focus up
+bindsym $mod+Down focus down
 
 # --- Workspaces ---
 # Workspace 1
