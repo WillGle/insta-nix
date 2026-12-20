@@ -22,6 +22,14 @@ of the installation guide for boot repair.
 A generation rollback does not restore user files, databases, firmware, or
 snapshots. Check those separately.
 
+## Reclaim Nix store space
+
+Use `make clean` to remove build links and garbage-collect generations older
+than 14 days. Use `make optimize` to hard-link duplicate files in the Nix
+store. Both commands use `sudo` and can be run on demand; keep old generations
+when a rollback is still needed. Automatic weekly GC uses the same 14-day
+retention, and store optimisation is already enabled.
+
 ## Lost key or unavailable Vault
 
 Do not create replacement credentials in Git, the Nix store, or logs. Recover
