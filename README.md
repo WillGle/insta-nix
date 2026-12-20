@@ -56,7 +56,8 @@ insta-nix doctor
 | `make check` | Full local validation. |
 | `make release` | Release gate: closures, VM tests, runtime and Restic checks. |
 | `make bench-startup` | Measure Zsh and Neovim startup. |
-| `make clean` | Remove build links and old generations. |
+| `make clean` | Remove build links and garbage-collect generations older than 14 days. |
+| `make optimize` | Hard-link duplicate files in the Nix store. |
 
 `make install` uses the verified release installer, not a raw `disko` wrapper.
 Disk identity, the release manifest, and the inventory checks are the safety

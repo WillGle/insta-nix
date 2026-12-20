@@ -6,7 +6,7 @@ HOSTS ?= laptop laptop-base minimal workspace personal
 FLAKE ?= git+file://$(CURDIR)
 RELEASE_ARGS ?=
 
-.PHONY: quick check build build-all switch diff update release bench-startup install install-minimal test clean
+.PHONY: quick check build build-all switch diff update release bench-startup install install-minimal test clean optimize
 
 quick:
 	./scripts/validate-fast.sh
@@ -59,4 +59,7 @@ test:
 
 clean:
 	rm -f result result-new
-	nix-collect-garbage --delete-older-than 14d
+	sudo nix-collect-garbage --delete-older-than 14d
+
+optimize:
+	sudo nix-store --optimise
